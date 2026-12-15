@@ -1,5 +1,7 @@
 # Eden Industrial Systems — Website Design Direction
 
+> **Current implementation direction (December 14, 2026):** The user approved a CET-first website foundation and the forest/Eden-green palette, then requested implementation. Follow `WEBSITE-PLAN.md` and `PHASE1-IMPLEMENTATION.md` for current navigation, page scope, product order and visual direction. August CSC-first/four-page examples below are historical where they conflict with that approval. Existing claim, approved-image, honest-form and deployment requirements continue to apply. CSC remains a secondary product with application/prototype qualification; a suitable existing support surface remains acceptable.
+
 ## 0. Visual Asset Source Rule
 
 All website visuals must come from approved project assets.

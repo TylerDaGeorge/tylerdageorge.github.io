@@ -1,7 +1,7 @@
 # Eden Industrial Systems — Technical Implementation Guide
 
 
-> **Current product strategy (August 2026):** The **HEPA-Filtered Clean Staging Chamber (CSC)** is Eden Industrial Systems’ flagship and must dominate customer-facing positioning. The **Clean Environment Table (CET)** is secondary supporting equipment and belongs near the bottom of the Products page, not as a homepage feature. A CSC may be purchased with an EIS stainless steel table, but that combination is not a separate named product. Never imply that an EIS table is required; the CSC is designed for suitable existing workbenches, tables, laboratory benches, inspection stations, assembly stations, carts, and other work surfaces. The retired integrated-workstation name and acronym must not be reintroduced.
+> **Current implementation direction (December 14, 2026):** The user approved a CET-first website foundation and the forest/Eden-green palette, then requested implementation. Follow `WEBSITE-PLAN.md` and `PHASE1-IMPLEMENTATION.md` for current navigation, page scope, product order and visual direction. August CSC-first/four-page examples below are historical where they conflict with that approval. Existing claim, approved-image, honest-form and deployment requirements continue to apply. CSC remains a secondary product with application/prototype qualification; a suitable existing support surface remains acceptable.
 
 ## 1. Purpose
 
