@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submit a Quote Request | Eden Industrial Systems</title>
+<meta name="robots" content="noindex, follow"><meta name="theme-color" content="#183D32">
+<meta name="description" content="Submit your selected CET tables and CSC chambers in one Eden Industrial Systems quotation request.">
+<link rel="icon" href="/assets/FAVICON2.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/base.css">
+<link rel="stylesheet" href="/assets/css/components.css"><link rel="stylesheet" href="/assets/css/rfq-submit.css">
+<script src="/script.js" defer></script><script src="/assets/js/quote-basket.js" defer></script><script src="/assets/js/rfq-config.js" defer></script><script src="/assets/js/rfq-submit.js" defer></script>
+</head><body class="eis-foundation"><a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="Eden Industrial Systems home">
+      <img src="/assets/LOGO2.png" alt="Eden Industrial Systems" width="1774" height="887">
+    </a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">
+      <span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="menu-label">Menu</span>
+    </button>
+    <nav class="site-nav" id="nav" aria-label="Primary">
+      <a href="/tables/">Tables</a>
+      <a href="/products/csc/">Chambers</a>
+      <a href="/resources/">Resources</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
+      <a href="/quote-basket/" class="basket-link" data-basket-link>Quote Basket <span class="basket-count" data-quote-count hidden>0</span></a>
+      <a class="button small" href="/tables/#configure-title">Configure a Table</a>
+    </nav>
+  </div>
+</header>
+  
+
+<main id="main" class="rfq-submit-page"><section class="page-hero"><div class="container">
+<p class="eyebrow">Multi-item quotation request</p><h1>Submit your equipment request.</h1>
+<p class="lead">Review your basket and tell Eden where to reach you. No payment or purchase commitment is required.</p></div></section>
+<section class="section"><div class="container rfq-submit-grid">
+<section aria-labelledby="rfq-your-items"><h2 id="rfq-your-items">Your selected equipment</h2>
+<p><a class="text-link" href="/quote-basket/">Edit items in basket →</a></p>
+<div id="rfq-lines" class="rfq-lines"></div>
+<p id="rfq-line-summary" class="rfq-subtle"></p>
+<p class="rfq-subtle">Equipment estimates do not include shipping, freight or applicable taxes. Final pricing and lead time are confirmed by a formal quotation.</p></section>
+<section aria-labelledby="rfq-details"><h2 id="rfq-details">Your details</h2>
+<form id="rfq-submit-form" novalidate>
+<div class="rfq-form-grid">
+<div class="field"><label for="rfq-name">Your name *</label><input id="rfq-name" name="name" required maxlength="120" autocomplete="name"></div>
+<div class="field"><label for="rfq-company">Company *</label><input id="rfq-company" name="company" required maxlength="160" autocomplete="organization"></div>
+<div class="field"><label for="rfq-email">Email *</label><input id="rfq-email" name="email" type="email" required maxlength="254" autocomplete="email"></div>
+<div class="field"><label for="rfq-phone">Phone (optional)</label><input id="rfq-phone" name="phone" type="tel" maxlength="60" autocomplete="tel"></div>
+<div class="field"><label for="rfq-country">Destination country</label><select id="rfq-country" name="country"><option value="">Not confirmed</option><option value="US">United States</option><option value="CA">Canada</option><option value="Other">Other</option></select></div>
+<div class="field"><label for="rfq-postal">Destination ZIP/postal code</label><input id="rfq-postal" name="postal" maxlength="30" autocomplete="shipping postal-code"></div>
+<div class="field rfq-full"><label for="rfq-timeframe">Desired timing</label><input id="rfq-timeframe" name="timeframe" maxlength="160" placeholder="Optional"></div>
+<div class="field rfq-full"><label for="rfq-notes">Project notes</label><textarea id="rfq-notes" name="notes" rows="4" maxlength="2000" placeholder="Optional application, receiving or custom requirements"></textarea></div>
+</div>
+<div id="rfq-challenge"></div>
+<p id="rfq-availability" role="status" class="rfq-subtle">Checking quotation submission availability…</p>
+<p id="rfq-error" role="alert" class="rfq-error" hidden></p>
+<button id="rfq-submit" type="submit" class="button" disabled>Submit Quote Request</button>
+<p class="rfq-subtle">A reference number is provided only after the request is saved successfully. Do not submit payment information.</p>
+</form>
+<div id="rfq-success" class="rfq-success" hidden tabindex="-1">
+<h2>RFQ received</h2><p>Your request was saved successfully.</p>
+<p class="rfq-reference" id="rfq-reference"></p>
+<p id="rfq-success-details"></p>
+<button id="rfq-copy-reference" class="button secondary" type="button">Copy reference</button>
+<p>Contact <a href="mailto:sales@edenindustrialsystems.com">sales@edenindustrialsystems.com</a> if you need to follow up.</p>
+</div>
+</section></div></section></main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-company">
+        <a class="footer-brand" href="/">Eden Industrial Systems</a>
+        <p>Equipment for controlled manufacturing environments.</p>
+        <p>Minnesota, United States<br><a class="footer-email" href="mailto:sales@edenindustrialsystems.com">sales@edenindustrialsystems.com</a></p>
+      </div>
+      <nav class="footer-nav" aria-labelledby="footer-products-title">
+        <h2 id="footer-products-title">Products</h2>
+        <ul>
+          <li><a href="/tables/">Clean Environment Tables</a></li>
+          <li><a href="/products/csc/">Clean Staging Chambers</a></li>
+          <li><a href="/request-a-quote/?product=cet">Request a Custom Table Quote</a></li>
+          <li><a href="/products/">Explore All Products</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-nav" aria-labelledby="footer-support-title">
+        <h2 id="footer-support-title">Information &amp; Support</h2>
+        <ul>
+          <li><a href="/resources/">Product Resources</a></li>
+          <li><a href="/tables/#cet-specifications">Table Specifications</a></li>
+          <li><a href="/about/">About Eden</a></li>
+          <li><a href="/contact/">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="footer-bottom"><small>© <span data-year>2026</span> Eden Industrial Systems</small></div>
+  </div>
+</footer>
+</body></html>
