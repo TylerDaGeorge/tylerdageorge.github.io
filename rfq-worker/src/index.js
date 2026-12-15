@@ -58,7 +58,7 @@ async function fingerprint(value){
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
 }
 function cors(origin){
- return ORIGINS.has(origin)?{'access-control-allow-origin':origin,'vary':'Origin','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type','access-control-max-age':'600'}:{};
+ return ORIGINS.has(origin)?{'access-control-allow-origin':origin,'vary':'Origin','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type, x-turnstile-token','access-control-max-age':'600'}:{};
 }
 function ref(id){return 'EIS-RFQ-'+String(id).padStart(6,'0');}
 async function notify(env,id){
@@ -99,18 +99,28 @@ export default {
   const len=Number(request.headers.get('content-length'));
   if(Number.isFinite(len)&&len>MAX_BYTES)return sendJson({error:'Request is too large.'},413,headers);
   if(!request.headers.get('content-type')?.toLowerCase().includes('application/json'))return sendJson({error:'JSON required.'},415,headers);
-  // Turnstile must be configured for public activation. No public RFQs without bot protection.
+  let payload;
+  try{
+   const text=await request.text();if(text.length>MAX_BYTES)return sendJson({error:'Request is too large.'},413,headers);
+   payload=normalize(JSON.parse(text));
+  }catch(error){return sendJson({error:error.message||'Invalid request.'},400,headers);}
+  const hash=await fingerprint(payload);
+  // Idempotent retries must work even when a previous Turnstile token has already been consumed.
+  try{
+   const previous=await env.RFQ_DB.prepare('SELECT id,payload_hash,created_at FROM rfqs WHERE submission_key=?').bind(payload.key).first();
+   if(previous){
+    if(previous.payload_hash!==hash)return sendJson({error:'Submission identifier already used for a different request.'},409,headers);
+    const n=await env.RFQ_DB.prepare('SELECT COUNT(*) AS n FROM rfq_lines WHERE rfq_id=?').bind(previous.id).first();
+    if(Number(n?.n)===payload.items.length)return sendJson({reference:ref(previous.id),submittedAt:previous.created_at,lineCount:payload.items.length},200,headers);
+   }
+  }catch(error){return sendJson({error:'Quote intake is temporarily unavailable.'},503,headers);}
+  // New RFQs require verified Turnstile. This endpoint stays inactive until configured.
   if(!env.TURNSTILE_SECRET_KEY)return sendJson({error:'Quote intake is not yet activated.'},503,headers);
   const token=request.headers.get('x-turnstile-token');
   if(!token)return sendJson({error:'Complete the verification challenge.'},400,headers);
   const form=new FormData();form.set('secret',env.TURNSTILE_SECRET_KEY);form.set('response',token);
   const verification=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:form});
   if(!verification.ok||(await verification.json()).success!==true)return sendJson({error:'Verification failed. Please try again.'},400,headers);
-  let payload;
-  try{
-   const text=await request.text();if(text.length>MAX_BYTES)return sendJson({error:'Request is too large.'},413,headers);
-   payload=normalize(JSON.parse(text));
-  }catch(error){return sendJson({error:error.message||'Invalid request.'},400,headers);}
   try{
    const hash=await fingerprint(payload);
    const d=env.RFQ_DB;
