@@ -1,0 +1,33 @@
+name: RFQ quality checks
+
+on:
+  pull_request:
+    paths:
+      - 'rfq-worker/**'
+      - 'assets/js/rfq-*.js'
+      - 'assets/js/quote-basket*.js'
+      - 'tests/rfq-worker.test.mjs'
+      - 'tests/quote-basket.test.cjs'
+      - '.github/workflows/rfq-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'rfq-worker/**'
+      - 'assets/js/rfq-*.js'
+      - 'assets/js/quote-basket*.js'
+      - 'tests/rfq-worker.test.mjs'
+      - 'tests/quote-basket.test.cjs'
+      - '.github/workflows/rfq-tests.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify quote basket and RFQ Worker
+        run: node --test tests/quote-basket.test.cjs tests/rfq-worker.test.mjs
