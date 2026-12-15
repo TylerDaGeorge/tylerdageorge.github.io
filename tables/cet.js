@@ -104,6 +104,41 @@
   document.querySelectorAll('[data-cet-style]').forEach(a=>a.addEventListener('click',()=>{
     el('cet-type').value=a.dataset.cetStyle;render();
   }));
+  // Phase 3A: opt-in basket does not replace the existing single-item RFQ route.
+  const editingLineId = params.get('basket_edit');
+  if (editingLineId) el('cet-add-to-basket').textContent = 'Update Quote Basket Item';
+  el('cet-add-to-basket').addEventListener('click', () => {
+    const feedback = el('cet-add-feedback');
+    const basket = window.EISQuoteBasket;
+    const s = selected();
+    el('cet-view-basket').hidden = true;
+    if (!s.quantity || s.quantity > 999) {
+      feedback.textContent = 'Enter a whole-number quantity from 1 to 999.';
+      el('cet-quantity').focus();
+      return;
+    }
+    if (!basket) {
+      feedback.textContent = 'Quote basket is unavailable. Use Request a Quote Now.';
+      return;
+    }
+    try {
+      const previous = editingLineId ? basket.getItems().find(x => x.clientLineId === editingLineId) : null;
+      const input = {
+        productFamily: 'cet',
+        sku: s.sku,
+        quantity: s.quantity,
+        options: {type:s.type,material:s.material,width:s.width,depth:s.depth,height:s.height},
+        notes: previous ? previous.notes : ''
+      };
+      const result = editingLineId ? basket.replace(editingLineId, input) : basket.add(input);
+      const warning = basket.status().warning;
+      feedback.textContent = (editingLineId ? 'Quote item updated.' : result.merged ? 'Quantity added to your existing quote line.' : 'Table added to your quote basket.') +
+        (warning ? ' ' + warning : '');
+      el('cet-view-basket').hidden = false;
+    } catch (error) {
+      feedback.textContent = error.message || 'Unable to save the quote item.';
+    }
+  });
   el('cet-copy').addEventListener('click',async()=>{
     try{await navigator.clipboard.writeText(selected().sku);el('cet-copy-status').textContent='SKU copied.';}
     catch{el('cet-copy-status').textContent='Select the SKU above to copy.';}
