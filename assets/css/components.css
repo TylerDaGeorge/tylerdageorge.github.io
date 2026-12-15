@@ -401,3 +401,28 @@ th { color: var(--color-forest); font-weight: 650; }
   .section { padding-block: 1.5rem; }
   .container { width: 100%; }
 }
+
+/* Phase 3: shared RFQ basket navigation. */
+.site-header .site-nav .basket-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  white-space: nowrap;
+}
+.site-nav .basket-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.45rem;
+  min-height: 1.45rem;
+  padding: 0 .35rem;
+  color: var(--color-forest);
+  background: var(--color-sage-light);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: .75rem;
+  font-weight: 750;
+}
+.site-nav .basket-count[hidden] { display: none; }
+@media (max-width: 1099px) {
+  .site-header .site-nav .basket-link { justify-content: flex-start; }
+}

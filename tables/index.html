@@ -9,7 +9,7 @@
 <link rel="icon" href="/assets/FAVICON2.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/components.css">
 <link rel="stylesheet" href="/tables/cet.css"><link rel="stylesheet" href="/tables/cet-phase2.css">
-<script src="/script.js" defer></script><script src="/tables/cet.js" defer></script><script type="module" src="/tables/cet-3d.js"></script>
+<script src="/script.js" defer></script><script src="/assets/js/quote-basket.js" defer></script><script src="/tables/cet.js" defer></script><script type="module" src="/tables/cet-3d.js"></script>
 </head>
 <body class="eis-foundation"><a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
@@ -27,6 +27,7 @@
       <a href="/resources/">Resources</a>
       <a href="/about/">About</a>
       <a href="/contact/">Contact</a>
+      <a href="/quote-basket/" class="basket-link" data-basket-link>Quote Basket <span class="basket-count" data-quote-count hidden>0</span></a>
       <a class="button small" href="/tables/#configure-title">Configure a Table</a>
     </nav>
   </div>
@@ -65,7 +66,8 @@
         <div class="cet-price"><div><strong id="cet-price-label">Unit price</strong><p id="cet-price-value" aria-live="polite">Loading current prices…</p></div><div><strong>Lead time</strong><p>Confirmed with quotation</p></div></div>
         <p id="cet-order-total" class="cet-equipment-total" aria-live="polite">Loading equipment subtotal…</p>
         <p id="cet-price-note" class="cet-small">Includes worksurface, frame, four legs, levelers, assembly hardware and packaging materials. Freight and shipping are additional.</p>
-        <div class="cet-actions"><a id="cet-quote-link" class="button" href="/request-a-quote/?product=cet">Request a Quote for This Table</a><button id="cet-download" type="button" class="button secondary">Print / Save Configuration Summary</button></div>
+        <div class="cet-actions"><button type="button" id="cet-add-to-basket" class="button">Add to Quote Basket</button><a id="cet-quote-link" class="button secondary" href="/request-a-quote/?product=cet">Request a Quote Now</a><button id="cet-download" type="button" class="button secondary">Print / Save Configuration Summary</button></div>
+        <p class="cet-feedback" id="cet-add-feedback" role="status" aria-live="polite"></p><a class="text-link" id="cet-view-basket" href="/quote-basket/" hidden>View your quote basket →</a>
         <p id="cet-validation-note" class="cet-error" role="alert" hidden>Enter a valid quantity before continuing.</p>
         <p class="cet-disclaimer">Displayed prices are equipment-only catalog amounts, not a formal quotation. Final shipping, applicable taxes, availability and lead time are confirmed separately.</p>
       </div>
