@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quote Basket | Eden Industrial Systems</title>
+<meta name="description" content="Review your configured Clean Environment Tables and Clean Staging Chambers together before requesting an equipment quotation.">
+<meta name="theme-color" content="#183D32"><link rel="canonical" href="https://edenindustrialsystems.com/quote-basket/">
+<link rel="icon" href="/assets/FAVICON2.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/components.css"><link rel="stylesheet" href="/assets/css/quote-basket-page.css">
+<script src="/script.js" defer></script><script src="/assets/js/quote-basket.js" defer></script><script src="/assets/js/quote-basket-page.js" defer></script>
+</head>
+<body class="eis-foundation">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="/" aria-label="Eden Industrial Systems home">
+      <img src="/assets/LOGO2.png" alt="Eden Industrial Systems" width="1774" height="887">
+    </a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="nav" aria-label="Open navigation">
+      <span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+      <span class="menu-label">Menu</span>
+    </button>
+    <nav class="site-nav" id="nav" aria-label="Primary">
+      <a href="/tables/">Tables</a>
+      <a href="/products/csc/">Chambers</a>
+      <a href="/resources/">Resources</a>
+      <a href="/about/">About</a>
+      <a href="/contact/">Contact</a>
+      <a href="/quote-basket/" class="basket-link" data-basket-link aria-current="page">Quote Basket <span class="basket-count" data-quote-count hidden>0</span></a>
+      <a class="button small" href="/tables/#configure-title">Configure a Table</a>
+    </nav>
+  </div>
+</header>
+  
+<main id="main" class="basket-page">
+<section class="basket-hero"><div class="container">
+  <p class="eyebrow">Eden Industrial Systems / Quotations</p>
+  <h1>Your quote basket.</h1>
+  <p class="lead">Build one list of clean environment tables and staging chambers. Change quantities, review configurations, and share the details with Eden.</p>
+  <p class="basket-stage">Online multi-item RFQ submission and automatically assigned RFQ reference numbers are being developed. For now, use the copy or email options; nothing is submitted automatically.</p>
+</div></section>
+<section class="basket-section"><div class="container basket-layout">
+  <div>
+    <div class="basket-intro"><h2>Selected equipment</h2><button type="button" class="basket-remove-all" id="basket-clear" hidden>Clear basket</button></div>
+    <p class="basket-status" id="basket-status" role="status" aria-live="polite"></p>
+    <div id="basket-empty" class="basket-empty"><h2>No equipment added yet.</h2><p>Start by configuring a table or clean staging chamber. Your selections will appear here.</p>
+      <div class="actions"><a href="/tables/#configure-title" class="button">Configure a Table</a><a href="/products/csc/#csc-configure-title" class="button secondary">Explore Chambers</a></div></div>
+    <div id="basket-items" aria-label="Selected quote items"></div>
+  </div>
+  <aside class="basket-overview" id="basket-overview" hidden aria-labelledby="basket-review-title">
+    <h2 id="basket-review-title">Review your request</h2>
+    <p><strong id="basket-line-count">0</strong> distinct line items</p>
+    <p class="basket-total" id="basket-total">Pricing confirmed by quotation.</p>
+    <p class="basket-policy">Equipment pricing excludes shipping, freight and applicable taxes. A basket is not an order or a formal quotation.</p>
+    <p class="basket-stage-note">This is an interim manual handoff. The email option opens your email client; you must send the message to submit an inquiry.</p>
+    <button type="button" class="button" id="basket-email">Email Basket to Eden</button>
+    <button type="button" class="button secondary" id="basket-copy">Copy Basket Details</button>
+    <p class="basket-policy">Or email <a href="mailto:sales@edenindustrialsystems.com">sales@edenindustrialsystems.com</a>.</p>
+    <a href="/tables/#configure-title" class="text-link">Add another table →</a>
+  </aside>
+</div></section>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-company">
+        <a class="footer-brand" href="/">Eden Industrial Systems</a>
+        <p>Equipment for controlled manufacturing environments.</p>
+        <p>Minnesota, United States<br><a class="footer-email" href="mailto:sales@edenindustrialsystems.com">sales@edenindustrialsystems.com</a></p>
+      </div>
+      <nav class="footer-nav" aria-labelledby="footer-products-title">
+        <h2 id="footer-products-title">Products</h2>
+        <ul>
+          <li><a href="/tables/">Clean Environment Tables</a></li>
+          <li><a href="/products/csc/">Clean Staging Chambers</a></li>
+          <li><a href="/request-a-quote/?product=cet">Request a Custom Table Quote</a></li>
+          <li><a href="/products/">Explore All Products</a></li>
+        </ul>
+      </nav>
+      <nav class="footer-nav" aria-labelledby="footer-support-title">
+        <h2 id="footer-support-title">Information &amp; Support</h2>
+        <ul>
+          <li><a href="/resources/">Product Resources</a></li>
+          <li><a href="/tables/#cet-specifications">Table Specifications</a></li>
+          <li><a href="/about/">About Eden</a></li>
+          <li><a href="/contact/">Contact</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="footer-bottom"><small>© <span data-year>2026</span> Eden Industrial Systems</small></div>
+  </div>
+</footer>
+</body></html>
