@@ -1,6 +1,6 @@
 # EIS Phase 3D — RFQ production readiness and activation
 December 15, 2026 · Phase 3D plan and implementation log
-Status: Engineering hardening staged. Customer-facing automatic RFQ intake remains intentionally OFF.
+Status: Engineering hardening CI passed; hardened Worker uploaded and five-minute retry cron configured. Customer-facing automatic RFQ intake remains intentionally OFF.
 
 ## Objective
 A customer can configure two CET variants and a CSC, submit a single RFQ, receive one reference only after durable database storage, and Eden can retrieve every line and receive a reliable notification. The Stripe payment and orders systems must remain isolated.
@@ -29,7 +29,7 @@ A customer can configure two CET variants and a CSC, submit a single RFQ, receiv
 - [x] Add atomic email notification claiming to prevent duplicate sends on concurrent retries.
 - [x] Add Resend `Idempotency-Key` header (provider de-duplicates a retry within its documented window).
 - [x] Add exponential retry scheduling and a `scheduled` handler for pending/failed notifications.
-- [ ] Configure a Cloudflare Cron Trigger and verify it executes after live mail is available.
+- [x] Configure the Cloudflare Cron Trigger every five minutes; the configured schedule was read back successfully. Actual retry delivery remains unverified without mail credentials.
 - [ ] Implement an operator procedure for any RFQ that reaches six failed notifications.
 - [ ] Verify a *real* successful mail notification arrives at `sales@edenindustrialsystems.com`.
 
@@ -37,8 +37,8 @@ A customer can configure two CET variants and a CSC, submit a single RFQ, receiv
 - [x] Add dependency-free Node 22 tests using in-memory SQLite, mock Siteverify and mock Resend.
 - [x] Test valid multi-item submission, bad origin, missing token, invalid host/action, malformed SKU/options/quantity, idempotent replay, same-key conflict, concurrent identical requests, notification failure and cron retry.
 - [x] Add GitHub Actions workflow for PR/push checks alongside existing basket tests.
-- [ ] Confirm that the GitHub Actions job passes on the Phase 3D PR.
-- [ ] Run live Worker health check on a verified stage/public route.
+- [x] GitHub Actions RFQ quality checks passed (workflow run 49612260532).
+- [ ] Run live Worker health check on a verified stage/public route. Cloudflare returned HTTP 500 (code 10013) when enabling workers.dev; a subsequent read confirmed the subdomain remains disabled.
 - [ ] Test actual Turnstile on desktop and mobile; test expiry and network failure.
 - [ ] Browser QA at narrow phone, tablet and desktop widths for basket, configurators, and RFQ form.
 - [ ] Keyboard-only navigation, live error announcements, and submit/button focus checks.
@@ -53,7 +53,7 @@ A customer can configure two CET variants and a CSC, submit a single RFQ, receiv
 - [ ] Confirm no Stripe or order DB regressions.
 
 ## Why activation is paused
-Worker and D1 persist RFQs, but the Resend sender has not been verified and the Worker lacks mail credentials. New submissions are **blocked** until email is configured, preventing unseen inquiries. This is a deliberate release gate, not a failed build.
+Hardened Worker source is uploaded with its RFQ D1 and Turnstile bindings verified. Its workers.dev subdomain is still disabled. The Resend sender has not been verified and the Worker lacks mail credentials. New submissions are **blocked** until email is configured, preventing unseen inquiries. This is a deliberate release gate, not a failed build.
 
 ## Rollback
 1. Set the website `enabled:false`; the multi-item submit CTA hides while manual basket email and single-item quotes continue.
