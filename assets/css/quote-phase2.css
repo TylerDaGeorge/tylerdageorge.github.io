@@ -1,0 +1,21 @@
+/* CET quote flow: keep inquiry page green and concise. */
+body:has(#eis-quote-form) .eis-inquiry-hero{background:linear-gradient(110deg,#f5f9f6,#eaf2ed);border-color:#d8e1db}
+body:has(#eis-quote-form) .eis-inquiry-sidebar{background:#183d32}
+body:has(#eis-quote-form) .eis-inquiry-sidebar .eyebrow{color:#d0e8d7}
+body:has(#eis-quote-form) .eis-inquiry-sidebar .eis-step{border-color:#526f60}
+body:has(#eis-quote-form) .eis-inquiry-sidebar .eis-step span,body:has(#eis-quote-form) .eis-inquiry-sidebar p{color:#eaf2ed}
+body:has(#eis-quote-form) .eis-inquiry-layout form{border-color:#d8e1db;box-shadow:0 8px 28px rgb(24 61 50 / .05)}
+body:has(#eis-quote-form) .eis-inquiry-layout fieldset{border-color:#d8e1db}
+body:has(#eis-quote-form) .eis-inquiry-layout legend{color:#183d32}
+body:has(#eis-quote-form) .eis-inquiry-layout .form-help{color:#52615a}
+#eis-quote-form [hidden]{display:none!important}
+#eis-quote-form .field.full{margin:0 0 1rem}
+#eis-quote-form .field label{display:block;margin-bottom:.4rem}
+#eis-quote-form .field input,#eis-quote-form .field select,#eis-quote-form .field textarea{width:100%;max-width:100%}
+#eis-quote-form #requested-options{font-size:.84rem}
+.cet-quote-summary{background:#eaf2ed;border:1px solid #c5d9cb;border-left:4px solid #347855;border-radius:6px;padding:1.25rem;margin:1.25rem 0}
+.cet-quote-summary>div{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.8rem}
+.cet-quote-summary strong{color:#183d32}.cet-quote-summary a{color:#265c40;font-weight:750}
+.cet-quote-summary p{margin:.7rem 0 0;line-height:1.5;color:#202a26}
+#eis-quote-form .eis-form-actions button{width:auto}
+@media(max-width:600px){#eis-quote-form .eis-form-actions button{width:100%}}

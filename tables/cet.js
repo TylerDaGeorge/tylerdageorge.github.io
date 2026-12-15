@@ -1,49 +1,143 @@
+/* CET Phase 2: single-source configuration, conservative pricing and quote handoff. */
 (() => {
-const root=document.querySelector('.cet-builder');if(!root)return;
-const byId=id=>document.getElementById(id);
-const fields=['cet-type','cet-material','cet-width','cet-depth','cet-height','cet-quantity'];
-const get=()=>{const type=byId('cet-type').value,material=byId('cet-material').value,width=byId('cet-width').value,depth=byId('cet-depth').value,height=byId('cet-height').value;return {type,material,width,depth,height,quantity:Math.max(1,Math.min(999,Number(byId('cet-quantity').value)||1)),sku:`CET-${type}-${material}-${width}Wx${depth}Dx${height}H`};};
-const CHECKOUT_API = 'https://eden-stripe-checkout.sales-30d.workers.dev';
-const TEST_MODE = new URLSearchParams(location.search).get('checkout_test') === '1';
-const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
-let catalog=null;
-const freightQuote=()=>window.EIS_CET_FREIGHT?.quote((byId('cet-ship-zip')?.value||'').trim(),get().quantity,byId('cet-delivery-liftgate').checked)||null;
-function updateFreight(){const s=get(),v=getPrice(s),q=freightQuote(),status=byId('cet-freight-status'),out=byId('cet-cost-breakdown');if(!status||!out)return;status.textContent=q?.status==='reference'?'Reference freight for ZIP '+q.zip+' ('+q.region+'). Final carrier quote must be confirmed.':q?.reason||'Enter a valid five-digit ZIP code for a freight estimate.';out.replaceChildren();if(v&&s.quantity<=5){const lines=[['Tables ('+s.quantity+' × '+money(v.unit)+')',v.total],['LTL freight',q?.status==='reference'?q.base:null],['Delivery liftgate',q?.status==='reference'?q.liftgate:null],['Total before tax',q?.status==='reference'?v.total+q.total:null]];for(const [name,amount] of lines){const p=document.createElement('p');p.textContent=name+': '+(amount===null||amount===undefined?'Quote required':money(amount));out.append(p);}}}
+  'use strict';
+  const builder = document.querySelector('.cet-builder');
+  if (!builder) return;
+  const el = id => document.getElementById(id);
+  const controlIds = ['cet-type','cet-material','cet-width','cet-depth','cet-height','cet-quantity'];
+  const currency = amount => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(amount);
+  let catalog = null;
+  let priceError = false;
+  const defaultSize = {type:'ST',material:'SST',width:'48',depth:'24',height:'30',quantity:'1'};
+  const params = new URLSearchParams(location.search);
 
-const getPrice=s=>{if(s.type==='PT')return null;const tiers=catalog?.prices?.[s.sku];if(!tiers)return null;if(s.quantity>5)return null;const unit=tiers[s.quantity-1];return Number.isFinite(unit)?{unit,total:unit*s.quantity}:null;};
-const query=s=>{const p=new URLSearchParams({product:'cet',sku:s.sku,tabletop:s.type,material:s.material,width:s.width,depth:s.depth,height:s.height,quantity:String(s.quantity)});const v=getPrice(s);if(v){p.set('unit_price',String(v.unit));p.set('estimated_total',String(v.total));}return '/request-a-quote/?'+p;};
-const update=()=>{const s=get(),v=getPrice(s);updateFreight();byId('cet-price-value').textContent=s.type==='PT'?'Request a Quote — perforated top':v?money(v.unit)+' per table':'Price unavailable — request a quote';byId('cet-order-total').textContent=s.type==='PT'?'Perforated tops are priced individually. Submit your configuration for a quote.':v?'Estimated table total: '+money(v.total):'Request a quote for pricing';byId('cet-bulk-note').hidden=s.type==='PT'||s.quantity<=5;byId('cet-sku').textContent=s.sku;byId('cet-quote-link').href=query(s);byId('cet-custom-link').href=query(s);updateBuy();const img=byId('cet-preview');img.src=s.type==='PT'?'/assets/Table%203.PNG':'/assets/Table%201.PNG';img.alt=s.type==='PT'?'Illustrative perforated Clean Environment Table':'Illustrative standard solid-top Clean Environment Table';};
-const buyButton=document.getElementById('cet-buy');
-const buyStatus=document.getElementById('cet-buy-status');
-function updateBuy(){
- const s=get(),v=getPrice(s);
- const eligible=Boolean(TEST_MODE&&CHECKOUT_API&&freightQuote()?.status==='reference'&&s.type==='ST'&&Number.isInteger(s.quantity)&&s.quantity>=1&&s.quantity<=5&&v);
- buyButton.disabled=!eligible;
- buyButton.title=eligible?'TEST MODE — no real payment will be taken':'Online checkout is not yet available. Request a quote.';
-}
-buyButton?.addEventListener('click',async()=>{
- const s=get();const freight=freightQuote();if(freight?.status!=='reference'){buyStatus.textContent='Enter a supported delivery ZIP or request a freight quote.';return;}const address={name:(byId('cet-ship-name')?.value||'').trim(),line1:(byId('cet-ship-address')?.value||'').trim(),city:(byId('cet-ship-city')?.value||'').trim(),state:(byId('cet-ship-state')?.value||'').trim().toUpperCase(),postal_code:(byId('cet-ship-zip')?.value||'').trim(),country:'US'};if(!address.name||!address.line1||!address.city||!/^[A-Z]{2}$/.test(address.state)||!/^[0-9]{5}$/.test(address.postal_code)){buyStatus.textContent='Enter the complete delivery address, including a two-letter state and five-digit ZIP.';return;}const token=window.prompt('Stripe TEST Checkout token (no real charges):');if(!token)return;buyButton.disabled=true;buyStatus.textContent='Preparing TEST checkout…';
- try{
-  const response=await fetch(CHECKOUT_API.replace(/\/$/,'')+'/checkout',{method:'POST',headers:{'content-type':'application/json','x-eden-test-token':token},body:JSON.stringify({product:'cet',type:s.type,material:s.material,width:Number(s.width),depth:Number(s.depth),height:Number(s.height),quantity:s.quantity,shipping_zip:address.postal_code,shipping_address:address,delivery_liftgate:byId('cet-delivery-liftgate').checked})});
-  const result=await response.json();
-  if(!response.ok||!result.url||!result.url.startsWith('https://checkout.stripe.com/'))throw Error(result.error||'Checkout unavailable');
-  window.location.assign(result.url);
- }catch(error){buyStatus.textContent=error.message||'Checkout unavailable. Please request a quote.';updateBuy();}
-});
-if(TEST_MODE){buyButton.textContent='Test Buy with Stripe';buyStatus.textContent='Sandbox only — test card payments, no real charges.';}
-['cet-ship-zip','cet-delivery-liftgate'].forEach(id=>{byId(id).addEventListener('input',update);byId(id).addEventListener('change',update)});
-fields.forEach(id=>{byId(id).addEventListener('change',update);byId(id).addEventListener('input',update)});fetch('/tables/cet-prices.json').then(r=>{if(!r.ok)throw Error('Price catalog unavailable');return r.json()}).then(x=>{if(Object.keys(x.prices||{}).length!==144)throw Error('Incomplete catalog');catalog=x;update()}).catch(()=>{catalog=null;update()});update();
-byId('cet-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(get().sku);byId('cet-copy-status').textContent='SKU copied.';}catch{byId('cet-copy-status').textContent='Select the SKU above to copy it.';}});
-byId('cet-download').addEventListener('click',()=>{
- const s=get(),v=getPrice(s);const existing=document.querySelector('.cet-print-sheet');if(existing)existing.remove();
- const section=document.createElement('section');section.className='cet-print-sheet cet-pdf-only';
- const heading=document.createElement('h1');heading.textContent='Eden Industrial Systems — Product Configuration Summary';section.append(heading);
- const note=document.createElement('p');note.textContent='Clean Environment Table | '+new Date().toLocaleDateString();section.append(note);
- const img=document.createElement('img');img.src=s.type==='PT'?'/assets/Table%203.PNG':'/assets/Table%201.PNG';img.alt='Illustrative table image; not to scale';section.append(img);
- const disclaimer=document.createElement('p');disclaimer.textContent='Illustrative image only — not dimensionally accurate. Not a formal quotation.';section.append(disclaimer);
- const rows=[['SKU',s.sku],['Tabletop',s.type==='ST'?'Standard solid top':'Perforated top'],['Material',s.material==='SSTL'?'316L stainless steel':'304 stainless steel'],['Overall dimensions',s.width+' W × '+s.depth+' D × '+s.height+' H (inches)'],['Quantity',String(s.quantity)],['Unit price',v?money(v.unit):'Quote required'],['Estimated table total',v?money(v.total):'Quote required'],['Lead time','To be confirmed']];
- const table=document.createElement('table');rows.forEach(([a,b])=>{const tr=document.createElement('tr');[a,b].forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.append(td)});table.append(tr)});section.append(table);
- const link=document.createElement('p');link.textContent='edenindustrialsystems.com/tables/ | sales@edenindustrialsystems.com';section.append(link);document.body.append(section);
- const cleanup=()=>{section.remove();window.removeEventListener('afterprint',cleanup)};window.addEventListener('afterprint',cleanup);window.print();
-});
+  const validQuantity = raw => /^\d+$/.test(raw.trim()) && Number.isSafeInteger(Number(raw)) && Number(raw) >= 1;
+  function selected() {
+    const raw = el('cet-quantity').value;
+    const quantity = validQuantity(raw) ? Number(raw) : null;
+    const s = {type:el('cet-type').value,material:el('cet-material').value,width:el('cet-width').value,depth:el('cet-depth').value,height:el('cet-height').value,quantity};
+    s.sku = `CET-${s.type}-${s.material}-${s.width}Wx${s.depth}Dx${s.height}H`;
+    s.isStandard = s.type==='ST' && s.material==='SST' && s.height==='30' &&
+      ((s.width==='48'&&s.depth==='24')||(s.width==='72'&&s.depth==='30'));
+    return s;
+  }
+  function unitPrice(s) {
+    if(!s.quantity || !catalog || s.type!=='ST' || s.material!=='SST' || s.quantity>5) return null;
+    const tier = catalog.prices?.[s.sku];
+    const value = Array.isArray(tier) ? tier[s.quantity-1] : null;
+    return Number.isFinite(value) && value>=0 ? value : null;
+  }
+  function quoteUrl(s, custom=false) {
+    const q = new URLSearchParams({product:'cet',sku:s.sku,tabletop:s.type,material:s.material,width:s.width,depth:s.depth,height:s.height});
+    if(s.quantity) q.set('quantity',String(s.quantity));
+    const price = unitPrice(s);
+    if(price!==null){q.set('unit_price',String(price));q.set('estimated_total',String(price*s.quantity));}
+    if(custom) q.set('custom','1');
+    return '/request-a-quote/?'+q.toString();
+  }
+  function choose(id, value) {
+    const node = el(id), valueString=String(value);
+    if(!node || !/^\d+$/.test(valueString)) return;
+    if(![...node.options].some(option=>option.value===valueString)){
+      const option = document.createElement('option');option.value=valueString;option.textContent=valueString+' (custom review)';node.append(option);
+    }
+    node.value=valueString;
+  }
+  function restore() {
+    for(const name of ['type','material']){
+      const id=name==='type'?'cet-type':'cet-material';
+      const value=params.get(name==='type'?'tabletop':name);
+      if(value && [...el(id).options].some(x=>x.value===value))el(id).value=value;
+    }
+    for(const name of ['width','depth','height']) {
+      const value=params.get(name);
+      if(value && /^\d{1,4}$/.test(value)) choose('cet-'+name,value);
+    }
+    const quantity=params.get('quantity');
+    if(quantity!==null) el('cet-quantity').value=quantity;
+  }
+  const showError=invalid=>{
+    el('cet-quantity-error').hidden=!invalid;
+    el('cet-validation-note').hidden=!invalid;
+    el('cet-quantity').setAttribute('aria-invalid',String(invalid));
+  };
+  function render(){
+    const s=selected(),invalid=s.quantity===null;
+    showError(invalid);
+    el('cet-sku').textContent=s.sku;
+    el('cet-quote-link').href=quoteUrl(s);
+    el('cet-custom-link').href=quoteUrl(s,true);
+    el('cet-drawing-link').href=quoteUrl(s,true);
+    const status=s.isStandard?'Documented standard CET model.':s.type==='PT'?'Perforated top — custom quotation and engineering review.':s.material==='SSTL'?'316L stainless — engineering review.':'Nonstandard dimensions — engineering review required.';
+    el('cet-config-status').textContent=status;
+    const price = unitPrice(s);
+    const label=el('cet-price-label'),amount=el('cet-price-value'),total=el('cet-order-total'),bulk=Boolean(s.quantity&&s.quantity>5);
+    if(invalid) {label.textContent='Price';amount.textContent='Enter a valid quantity';total.textContent='Correct quantity to continue.';}
+    else if(s.type==='PT'||s.material==='SSTL'||bulk){
+      label.textContent='Price';amount.textContent='Price provided after review';
+      total.textContent=bulk?'Orders above five tables require a project quotation.':'Submit this configuration for a formal quotation.';
+    } else if(price!==null) {
+      label.textContent=s.isStandard?'Unit price':'Catalog unit price · review required';
+      amount.textContent=currency(price)+' per table';
+      total.textContent=(s.isStandard?'Equipment subtotal: ':'Estimated equipment subtotal · subject to review: ')+currency(price*s.quantity);
+    } else {
+      label.textContent='Price';amount.textContent=!catalog&&!priceError?'Loading current prices…':'Price provided after review';
+      total.textContent='Submit your configuration for pricing review.';
+    }
+    el('cet-price-note').textContent='Includes worksurface, frame, legs, levelers, assembly hardware and packaging supplies. Shipping and freight are additional.';
+    el('cet-quote-link').setAttribute('aria-disabled',String(invalid));
+    el('cet-quote-link').classList.toggle('is-disabled',invalid);
+    el('cet-quote-link').tabIndex=invalid?-1:0;
+    const img=el('cet-preview');
+    img.src=s.type==='PT'?'/assets/Table%203.PNG':'/assets/Table%201.PNG';
+    img.alt=s.type==='PT'?'Representative CAD image of a perforated-top table':'Representative CAD image of a solid-top table';
+  }
+  el('cet-quote-link').addEventListener('click',e=>{if(!selected().quantity){e.preventDefault();el('cet-quantity').focus();}});
+  for(const id of controlIds){const node=el(id);node.addEventListener('change',render);node.addEventListener('input',render);}
+  document.querySelectorAll('[data-cet-preset]').forEach(button=>button.addEventListener('click',()=>{
+    const [w,d,h]=button.dataset.cetPreset.split(',');
+    el('cet-type').value='ST';el('cet-material').value='SST';
+    choose('cet-width',w);choose('cet-depth',d);choose('cet-height',h);
+    for(const id of ['cet-width','cet-depth','cet-height']) el(id).dispatchEvent(new Event('change',{bubbles:true}));
+    render();el('configure-title').scrollIntoView({behavior:'smooth',block:'start'});
+  }));
+  document.querySelectorAll('[data-cet-style]').forEach(a=>a.addEventListener('click',()=>{
+    el('cet-type').value=a.dataset.cetStyle;render();
+  }));
+  el('cet-copy').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(selected().sku);el('cet-copy-status').textContent='SKU copied.';}
+    catch{el('cet-copy-status').textContent='Select the SKU above to copy.';}
+  });
+  el('cet-download').addEventListener('click',()=>{
+    const s=selected();if(!s.quantity){el('cet-quantity').focus();render();return;}
+    document.querySelector('.cet-print-sheet')?.remove();
+    const sheet=document.createElement('section');sheet.className='cet-print-sheet';
+    const rows=[
+      ['Configuration SKU',s.sku],
+      ['Top style',s.type==='ST'?'Solid':'Perforated (engineering review)'],
+      ['Material',s.material==='SST'?'304 stainless steel':'316L stainless steel (review)'],
+      ['Dimensions',s.width+' W × '+s.depth+' D × '+s.height+' H in.'],
+      ['Quantity',String(s.quantity)],
+      ['Configuration status',s.isStandard?'Standard':'Engineering review required'],
+      ['Equipment unit price',unitPrice(s)!==null?currency(unitPrice(s)):'Price provided after review'],
+      ['Equipment subtotal',unitPrice(s)!==null?currency(unitPrice(s)*s.quantity):'Quotation required'],
+      ['Shipping / freight','Additional, quoted separately']
+    ];
+    const heading=document.createElement('h1');heading.textContent='Eden Industrial Systems — CET Configuration Summary';sheet.append(heading);
+    const intro=document.createElement('p');intro.textContent='Prepared '+new Date().toLocaleDateString()+' · Not a formal quotation';sheet.append(intro);
+    const table=document.createElement('table');for(const [k,v] of rows){const tr=document.createElement('tr');for(const value of [k,v]){const td=document.createElement('td');td.textContent=value;tr.append(td);}table.append(tr);}sheet.append(table);
+    const note=document.createElement('p');note.textContent='Equipment price includes worksurface, frame, four legs, levelers, hardware and packaging supplies. Freight, tax, availability and lead time are confirmed with the quotation.';sheet.append(note);
+    const link=document.createElement('p');link.textContent='edenindustrialsystems.com/tables/ · sales@edenindustrialsystems.com';sheet.append(link);
+    document.body.append(sheet);
+    const cleanup=()=>{sheet.remove();window.removeEventListener('afterprint',cleanup);};
+    window.addEventListener('afterprint',cleanup);window.print();
+  });
+  el('cet-enable-3d').addEventListener('click',()=>{
+    if(el('cet-3d').hidden){el('cet-3d').hidden=false;el('cet-3d').dispatchEvent(new Event('eis-3d-activate'));el('cet-enable-3d').textContent='Show static image';el('cet-image-wrapper').hidden=true;}
+    else{el('cet-3d').hidden=true;el('cet-image-wrapper').hidden=false;el('cet-enable-3d').textContent='View in 3D';}
+  });
+  restore();render();
+  fetch('/tables/cet-prices.json').then(r=>{if(!r.ok)throw Error('Unavailable');return r.json();})
+    .then(data=>{if(!data || !data.prices || typeof data.prices!=='object')throw Error('Invalid catalog');catalog=data;render();})
+    .catch(()=>{priceError=true;catalog=null;render();});
 })();
