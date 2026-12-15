@@ -4,12 +4,49 @@
  const $=id=>document.getElementById(id);
  const inputs=['csc-width','csc-depth','csc-height','csc-material','csc-door','csc-shelf','csc-gauge','csc-qty'];
  const get=()=>({w:Number($('csc-width').value),d:Number($('csc-depth').value),h:Number($('csc-height').value),air:'RECIRC',material:$('csc-material').value,door:$('csc-door').value,shelf:$('csc-shelf').checked,gauge:$('csc-gauge').value,qty:Math.max(1,Math.min(999,Math.floor(Number($('csc-qty').value)||1)))});
+ const qp=new URLSearchParams(location.search);
+ const editingLineId=qp.get('basket_edit');
+ // Restore a basket line by explicit options, never by assuming the SKU is sufficient.
+ if(editingLineId){
+   const map={width:'csc-width',depth:'csc-depth',height:'csc-height',material:'csc-material',door:'csc-door',gauge:'csc-gauge',quantity:'csc-qty'};
+   Object.keys(map).forEach(key=>{
+     const val=qp.get(key),field=$(map[key]);
+     if(val===null || !field)return;
+     if(field.tagName==='SELECT' && !Array.from(field.options).some(opt=>opt.value===val))return;
+     field.value=val;
+   });
+   if(qp.has('shelf')) $('csc-shelf').checked=qp.get('shelf')==='Yes';
+ }
  const sku=s=>['CSC',s.w+'Wx'+s.d+'Dx'+s.h+'H',s.air,s.material,s.door ,s.shelf?'SH':'NS',s.gauge].join('-');
  const quote=s=>{const p=new URLSearchParams({product:'csc',sku:sku(s),width:String(s.w),depth:String(s.d),height:String(s.h),quantity:String(s.qty),airflow:s.air,material:s.material,door:s.door,shelf:s.shelf?'Yes':'No',gauge:s.gauge});return '/request-a-quote/?'+p.toString()};
  let draw=()=>{};
  function update(){const s=get();$('csc-sku').textContent=sku(s);$('csc-quote').href=quote(s);draw(s)}
  inputs.forEach(id=>$(id).addEventListener('change',update));
  $('csc-qty').addEventListener('input',update);
+ // Phase 3A: add the current CSC configuration without touching the single-item quote route.
+ if(editingLineId) $('csc-add-to-basket').textContent='Update Quote Basket Item';
+ $('csc-add-to-basket').addEventListener('click',()=>{
+   const raw=$('csc-qty').value.trim(),feedback=$('csc-add-feedback'),basket=window.EISQuoteBasket;
+   $('csc-view-basket').hidden=true;
+   if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)<1||Number(raw)>999){
+     feedback.textContent='Enter a whole-number quantity from 1 to 999.';$('csc-qty').focus();return;
+   }
+   if(!basket){feedback.textContent='Basket unavailable. Use Request CSC Quote Now.';return;}
+   const s=get();
+   try{
+     const previous=editingLineId?basket.getItems().find(x=>x.clientLineId===editingLineId):null;
+     const item={
+       productFamily:'csc',sku:sku(s),quantity:s.qty,
+       options:{width:String(s.w),depth:String(s.d),height:String(s.h),airflow:s.air,
+         material:s.material,door:s.door,shelf:s.shelf?'Yes':'No',gauge:s.gauge},
+       notes:previous?previous.notes:''
+     };
+     const result=editingLineId?basket.replace(editingLineId,item):basket.add(item);
+     feedback.textContent=(editingLineId?'Quote item updated.':result.merged?'Quantity added to existing quote line.':'Chamber added to quote basket.')+
+       (basket.status().warning?' '+basket.status().warning:'');
+     $('csc-view-basket').hidden=false;
+   }catch(error){feedback.textContent=error.message||'Unable to save quote item.';}
+ });
  $('csc-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(sku(get()));$('csc-copy-status').textContent='SKU copied.'}catch{$('csc-copy-status').textContent='Select the SKU above to copy.'}});
  try{
   const THREE=await import('https://esm.sh/three@0.160.1');
