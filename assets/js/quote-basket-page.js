@@ -13,6 +13,7 @@
   const emailButton = el('basket-email');
   const copyButton = el('basket-copy');
   const clearButton = el('basket-clear');
+  const submitOnline = el('basket-submit-online');
   const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
   let catalog = null;
   let latestItems = [];
@@ -91,6 +92,7 @@
     const isEmpty = items.length === 0;
     empty.hidden = !isEmpty;
     overview.hidden = isEmpty;
+    if(submitOnline) submitOnline.hidden = isEmpty || !Boolean(window.EIS_RFQ_CONFIG && window.EIS_RFQ_CONFIG.enabled);
     clearButton.hidden = isEmpty;
     clearButton.textContent = 'Clear basket';
     count.textContent = String(items.length);
