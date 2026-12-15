@@ -177,7 +177,7 @@
       return true;
     });
   }
-  function clear() { return write({ version: VERSION, items: [] }); }
+  function clear() { var result = write({ version: VERSION, items: [] }); broken = false; lastWarning = ''; announce(); return result; }
   function getItems() { return copy(read().items); }
   function count() { return getItems().length; }
   function status() { return { storageAvailable: storageAvailable, invalidSavedData: broken, warning: lastWarning }; }
