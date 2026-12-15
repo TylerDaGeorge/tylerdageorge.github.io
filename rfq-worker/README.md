@@ -5,16 +5,25 @@ This is a **separate** Cloudflare Worker and D1 database for multi-item RFQs. Th
 ## Environment
 - Worker name: `eden-rfq-intake` (uploaded to Cloudflare; one deployment; **workers.dev subdomain disabled**, not publicly accessible)
 - D1 database: `eden-rfq-intake` (created; ID `6df5580a-7685-45ec-9127-c8cb4061b6a3`)
-- Worker binding: `RFQ_DB` → this **dedicated** database only
+- Worker binding: `RFQ_DB` → this **dedicated** database only (plus private `TURNSTILE_SECRET_KEY`)
 - Source entry: `rfq-worker/src/index.js`
-- Schema migration: `rfq-worker/migrations/0001_create_rfqs.sql` (applied to dedicated DB)
+- Schema migrations: `0001_create_rfqs.sql` and `0002_notification_retry.sql` (both applied to dedicated DB)
 - UI: `/quote-request/` (remains inaccessible from normal basket flow until enabled)
 - Public client config: `assets/js/rfq-config.js` starts with `enabled:false` and an empty Turnstile site key.
+
+## Phase 3D state (December 15, 2026)
+- Hardened Worker uploaded with strict inheritance of the private Turnstile secret; RFQ D1 binding verified.
+- Turnstile widget is provisioned for the two Eden hostnames; public site key is in frontend config, but `enabled:false` is still in effect.
+- Migration `0002_notification_retry.sql` applied to dedicated RFQ D1. Cron `*/5 * * * *` configured (pending real notification delivery tests).
+- GitHub Actions RFQ quality checks passed in PR #65, run `49612260532`.
+- Cloudflare returned HTTP 500 when enabling workers.dev; subsequent read confirmed its subdomain is **still disabled**. No live health verification has occurred.
+- Worker requires `RFQ_ENABLED=true`, `MAIL_API_KEY`, `MAIL_FROM`, and `TURNSTILE_SECRET_KEY` to accept any new requests.
+- Resend credentials are not configured; no notification was sent.
 
 ## Activation requirements
 1. The Worker is uploaded with the `RFQ_DB` binding verified against the dedicated D1 database. Before activation, enable an approved staging/public route, verify `GET /health`, and test the API end to end.
 2. Register a Cloudflare Turnstile site key for `edenindustrialsystems.com`. Configure the **private** `TURNSTILE_SECRET_KEY` on the Worker; put only its public site key in `assets/js/rfq-config.js`.
-3. Configure a verified email-sending identity and Worker secrets `MAIL_API_KEY` and `MAIL_FROM`. The current notification adapter sends through Resend. Before activating, authorize and verify the sender, and confirm delivery to `sales@edenindustrialsystems.com`.
+3. Configure a verified email-sending identity and Worker secrets `MAIL_API_KEY` and `MAIL_FROM`. Set `RFQ_ENABLED=true` only after all tests pass. The current notification adapter sends through Resend. Before activating, authorize and verify the sender, and confirm delivery to `sales@edenindustrialsystems.com`.
 4. Test two CET lines and one CSC using a staging hostname/site key. Verify DB rows, one reference, idempotent retry, notification status and customer confirmation.
 5. Validate spam controls, accessibility, error states, failure recovery and data retention procedures.
 6. Only after all checks succeed, set the public client config `enabled:true`, provide the real public site key, and reveal the new submit action in the quote basket.
@@ -58,4 +67,4 @@ SELECT id, created_at, company, status, notification_status
 FROM rfqs ORDER BY id DESC LIMIT 25;
 ```
 
-No Stripe checkout routes, order rows or payment hooks are changed.
+Notification attempts have an atomic lease and bounded retry count; the 5-minute cron checks for due failures. A provider API acceptance does not prove inbox delivery—verify it externally. No Stripe checkout routes, order rows or payment hooks are changed.
