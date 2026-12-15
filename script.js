@@ -1,7 +1,10 @@
 const menuButton = document.querySelector('.menu');
 const nav = document.querySelector('#nav');
+const siteHeader = document.querySelector('.site-header');
 
-if (menuButton && nav) {
+if (menuButton && nav && siteHeader) {
+  // Keep this breakpoint aligned with the shared header in components.css.
+  const mobileNavigation = window.matchMedia('(max-width: 1099px)');
   const closeMenu = () => {
     menuButton.setAttribute('aria-expanded', 'false');
     menuButton.setAttribute('aria-label', 'Open navigation');
@@ -10,6 +13,7 @@ if (menuButton && nav) {
   };
 
   const openMenu = () => {
+    if (!mobileNavigation.matches) return;
     menuButton.setAttribute('aria-expanded', 'true');
     menuButton.setAttribute('aria-label', 'Close navigation');
     nav.classList.add('open');
@@ -19,6 +23,14 @@ if (menuButton && nav) {
   menuButton.addEventListener('click', () => {
     if (menuButton.getAttribute('aria-expanded') === 'true') closeMenu();
     else openMenu();
+  });
+
+  menuButton.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' && mobileNavigation.matches) {
+      event.preventDefault();
+      openMenu();
+      nav.querySelector('a')?.focus();
+    }
   });
 
   nav.addEventListener('click', (event) => {
@@ -33,12 +45,18 @@ if (menuButton && nav) {
   });
 
   document.addEventListener('click', (event) => {
-    if (menuButton.getAttribute('aria-expanded') === 'true' && !nav.contains(event.target) && !menuButton.contains(event.target)) closeMenu();
+    if (menuButton.getAttribute('aria-expanded') === 'true' && !siteHeader.contains(event.target)) closeMenu();
   });
 
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 760) closeMenu();
+  // A disclosure menu is not a modal: allow Tab to leave it and close it.
+  document.addEventListener('focusin', (event) => {
+    if (menuButton.getAttribute('aria-expanded') === 'true' && !siteHeader.contains(event.target)) closeMenu();
   });
+
+  mobileNavigation.addEventListener('change', closeMenu);
+  window.addEventListener('pageshow', closeMenu);
+  closeMenu();
+  siteHeader.setAttribute('data-nav-enhanced', '');
 }
 
 document.querySelectorAll('[data-year]').forEach((element) => {

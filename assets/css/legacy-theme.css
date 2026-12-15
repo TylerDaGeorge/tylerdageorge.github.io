@@ -1,0 +1,191 @@
+/* Color and shared-component migration for existing CET/CSC/forms.
+   Product layouts, form fields, configurator IDs and pricing logic stay intact. */
+body.eis-foundation {
+  --ink: var(--color-text);
+  --ink-soft: var(--color-muted);
+  --muted: var(--color-muted);
+  --line: var(--color-border);
+  --line-dark: #526f60;
+  --wash: var(--color-surface);
+  --steel: var(--color-sage-light);
+  --dark: var(--color-forest);
+  --dark-2: var(--color-forest);
+  --green: var(--color-action);
+  --green-dark: var(--color-action-hover);
+  --air: var(--color-sage);
+  --cet-blue: var(--color-action);
+  --cet-navy: var(--color-forest);
+  --radius: var(--radius-card);
+  --section: var(--section-space);
+}
+
+body.eis-foundation .site-header { box-shadow: none; }
+
+/* Existing full-width sections do not have the new .container wrapper. */
+body.eis-foundation :is(.cet-catalog, .csc-catalog) > .section,
+body.eis-foundation :is(.eis-product-intro, .eis-quick-specs, .eis-inquiry-hero, .eis-inquiry-layout),
+body.eis-foundation .cet-catalog .cet-showcase-hero {
+  padding-inline: max(var(--gutter), calc((100% - var(--container-width)) / 2));
+}
+
+body.eis-foundation :is(.cet-catalog, .csc-catalog) :is(h1, h2, h3, h4),
+body.eis-foundation .eis-inquiry-hero h1,
+body.eis-foundation .eis-inquiry-layout legend {
+  color: var(--color-forest);
+}
+
+body.eis-foundation :is(.cet-catalog, .csc-catalog) h1,
+body.eis-foundation .eis-inquiry-hero h1 {
+  font-size: clamp(2.25rem, 4.2vw, 3.5rem);
+  line-height: 1.13;
+  letter-spacing: -.035em;
+}
+
+body.eis-foundation :is(.cet-catalog, .csc-catalog) h2 {
+  font-size: clamp(1.75rem, 2.8vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+body.eis-foundation :is(.cet-showcase-hero-copy, .cet-collection-heading, .cet-style-copy, .cet-support) > p:not(.eyebrow),
+body.eis-foundation .cet-catalog :is(.cet-spec-lead, .spec-note),
+body.eis-foundation .csc-catalog :is(.csc-overview-heading, .csc-tech-heading, .csc-overview-grid) p:not(.eyebrow),
+body.eis-foundation .csc-catalog .csc-builder > p:not(.eis-config-step),
+body.eis-foundation .eis-product-intro :is(.lead, figcaption),
+body.eis-foundation .eis-inquiry-layout :is(.form-help, .eis-help),
+body.eis-foundation .eis-inquiry-layout .eis-form-actions p,
+body.eis-foundation .cet-checkout-trigger p,
+body.eis-foundation :is(.eis-config-intro, .cet-disclaimer, .cet-viewer-note) {
+  color: var(--color-muted);
+}
+
+body.eis-foundation :is(.eis-config-step, .eis-spec-links a, .cet-style-copy a) {
+  color: var(--color-action);
+}
+
+body.eis-foundation .cet-catalog :is(.cet-showcase-hero, .cet-support),
+body.eis-foundation .csc-catalog .eis-product-intro,
+body.eis-foundation .eis-inquiry-hero {
+  background: var(--color-sage-light);
+  border-color: var(--color-border);
+}
+
+body.eis-foundation :is(.cet-catalog, .csc-catalog) .eis-product-intro figure,
+body.eis-foundation .cet-catalog :is(.cet-style-card, .cet-builder, .cet-viewer-note, .cet-spec-main),
+body.eis-foundation .csc-catalog :is(.csc-overview-image, .csc-builder, .csc-tech-table) {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+body.eis-foundation :is(.cet-catalog, .csc-catalog) .eis-quick-specs {
+  color: var(--color-white);
+  background: var(--color-forest);
+}
+
+body.eis-foundation :is(.cet-catalog, .csc-catalog) .eis-quick-specs div { border-color: #526f60; }
+body.eis-foundation :is(.cet-catalog, .csc-catalog) .eis-quick-specs span { color: var(--color-sage-light); }
+
+body.eis-foundation .cet-catalog :is(.cet-showcase-builder, .cet-price, .cet-controls, .cet-spec-rows > div),
+body.eis-foundation .csc-catalog :is(.csc-catalog-builder, .csc-overview-grid article, .csc-tech-table dl > div),
+body.eis-foundation .eis-inquiry-layout :is(form, fieldset),
+body.eis-foundation .eis-inquiry-layout.quote fieldset,
+body.eis-foundation .cet-checkout-trigger {
+  border-color: var(--color-border);
+  box-shadow: none;
+}
+
+body.eis-foundation :is(.cet-showcase-builder, .csc-catalog-builder) > .cet-viewer {
+  top: calc(var(--header-height) + 1.5rem);
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  box-shadow: none;
+}
+
+body.eis-foundation .eis-config-anchor .cet-controls {
+  border-color: var(--color-border);
+  background: var(--color-white);
+  box-shadow: none;
+}
+
+body.eis-foundation .eis-config-anchor .cet-summary {
+  background: var(--color-sage-light);
+  border-color: var(--color-border);
+}
+
+body.eis-foundation .eis-config-anchor .cet-price { background: var(--color-surface); }
+body.eis-foundation .eis-config-anchor :is(.cet-summary output, .cet-price strong) { color: var(--color-forest); }
+body.eis-foundation .eis-config-anchor .cet-controls label { color: var(--color-text); }
+
+body.eis-foundation .eis-config-anchor .cet-controls select,
+body.eis-foundation .eis-config-anchor .cet-controls input:not([type="checkbox"]),
+body.eis-foundation .eis-inquiry-layout :is(input, select, textarea) {
+  border-color: var(--color-control-border);
+  color: var(--color-text);
+  border-radius: var(--radius-button);
+}
+
+body.eis-foundation .eis-config-anchor .cet-controls select:focus,
+body.eis-foundation .eis-config-anchor .cet-controls input:focus {
+  border-color: var(--color-action-hover);
+}
+
+/* These two declarations replace pre-existing inline color declarations. */
+body.eis-foundation input[type="checkbox"] { accent-color: var(--color-action) !important; }
+body.eis-foundation .eis-config-anchor .cet-freight { border-color: var(--color-border) !important; background: var(--color-white); }
+
+body.eis-foundation .eis-inquiry-layout .field input[readonly] {
+  color: var(--color-muted);
+  background: var(--color-surface);
+}
+
+body.eis-foundation .cet-catalog .cet-spec-rows dt,
+body.eis-foundation .csc-catalog .csc-tech-table dt { color: var(--color-forest); }
+body.eis-foundation .cet-catalog .cet-spec-rows dd,
+body.eis-foundation .csc-catalog .csc-tech-table dd { color: var(--color-text); }
+body.eis-foundation .cet-catalog .cet-spec-rows small,
+body.eis-foundation .csc-catalog .csc-tech-table small { color: var(--color-muted); }
+
+body.eis-foundation :is(.cet-spec-aside, .csc-tech-aside, .eis-inquiry-sidebar, .dark) {
+  color: var(--color-white);
+  background: var(--color-forest);
+}
+
+body.eis-foundation :is(.cet-spec-aside, .csc-tech-aside, .eis-inquiry-sidebar, .dark) :is(h1, h2, h3, h4),
+body.eis-foundation .eis-inquiry-layout .eis-inquiry-sidebar h2 {
+  color: var(--color-white);
+}
+
+body.eis-foundation :is(.cet-spec-aside, .csc-tech-aside, .eis-inquiry-sidebar, .dark) p,
+body.eis-foundation :is(.cet-spec-aside, .csc-tech-aside, .eis-inquiry-sidebar, .dark) .eyebrow,
+body.eis-foundation .cet-spec-aside-icon,
+body.eis-foundation .eis-inquiry-sidebar .eis-step span {
+  color: var(--color-sage-light);
+}
+
+body.eis-foundation :is(.cet-spec-aside, .csc-tech-aside) .button {
+  color: var(--color-forest) !important;
+  background: var(--color-white);
+  border-color: var(--color-white);
+}
+
+body.eis-foundation :is(.cet-spec-aside, .csc-tech-aside) .button:hover { background: var(--color-sage-light); }
+body.eis-foundation :is(.cet-spec-aside, .csc-tech-aside, .eis-inquiry-sidebar) :focus-visible { outline-color: var(--color-white); }
+body.eis-foundation .eis-inquiry-sidebar { top: calc(var(--header-height) + 1.5rem); }
+body.eis-foundation .eis-inquiry-sidebar .eis-step { border-color: #526f60; }
+body.eis-foundation .eis-inquiry-sidebar .button.secondary:hover { color: var(--color-forest) !important; background: var(--color-white); }
+
+body.eis-foundation .cet-catalog .cet-spec-section .features article { border-color: var(--color-border); border-top-color: var(--color-action); background: var(--color-surface); }
+body.eis-foundation .cet-catalog .cet-spec-section .features p { color: var(--color-muted); }
+
+/* Account for the sticky header when using existing configuration links. */
+body.eis-foundation :is(.eis-config-anchor, #configure-title, #csc-configure-title, #cet-specifications) {
+  scroll-margin-top: calc(var(--header-height) + 24px);
+}
+
+/* The original button rules use !important; contain those compatibility fixes here. */
+body.eis-foundation .button.secondary,
+body.eis-foundation .button.secondary:hover { color: var(--color-forest) !important; }
+body.eis-foundation :is(.dark, .cta) .button { color: var(--color-forest) !important; }
+body.eis-foundation :is(.dark, .cta, .eis-inquiry-sidebar) .button.secondary { color: var(--color-white) !important; }
+body.eis-foundation :is(.dark, .cta, .eis-inquiry-sidebar) .button.secondary:hover { color: var(--color-forest) !important; }

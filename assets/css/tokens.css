@@ -1,0 +1,53 @@
+/* Shared EIS design tokens. Keep brand decisions in this file. */
+:root {
+  --color-forest: #183d32;
+  --color-action: #347855;
+  --color-action-hover: #265c40;
+  --color-sage: #8faf9b;
+  --color-sage-light: #eaf2ed;
+  --color-surface: #f5f7f6;
+  --color-white: #ffffff;
+  --color-text: #202a26;
+  --color-muted: #52615a;
+  --color-border: #d8e1db;
+  --color-control-border: #75877c;
+  --color-focus: #183d32;
+
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --container-width: 1280px;
+  --text-width: 720px;
+  --gutter: 40px;
+  --header-height: 80px;
+  --section-space: clamp(4rem, 6vw, 6rem);
+  --radius-card: 8px;
+  --radius-button: 6px;
+  --transition-fast: 160ms ease;
+
+  /* Existing product layouts can use the same palette without logic changes. */
+  --ink: var(--color-text);
+  --ink-soft: var(--color-muted);
+  --muted: var(--color-muted);
+  --line: var(--color-border);
+  --line-dark: #526f60;
+  --paper: var(--color-white);
+  --wash: var(--color-surface);
+  --steel: var(--color-sage-light);
+  --dark: var(--color-forest);
+  --dark-2: var(--color-forest);
+  --green: var(--color-action);
+  --green-dark: var(--color-action-hover);
+  --air: var(--color-sage);
+  --max: var(--container-width);
+  --text: var(--text-width);
+  --radius: var(--radius-card);
+  --header: var(--header-height);
+  --section: var(--section-space);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --gutter: 20px;
+    --header-height: 64px;
+    --section-space: 3rem;
+  }
+}

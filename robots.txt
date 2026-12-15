@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
 Disallow: /docs/
+Disallow: /admin/
+Disallow: /partials/
+Disallow: /scripts/
 
 Sitemap: https://edenindustrialsystems.com/sitemap.xml
