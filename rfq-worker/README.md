@@ -3,7 +3,7 @@
 This is a **separate** Cloudflare Worker and D1 database for multi-item RFQs. The existing `eden-stripe-checkout` Worker and `eden-stripe-orders` database remain unchanged.
 
 ## Environment
-- Worker name: `eden-rfq-intake` (not yet configured for production)
+- Worker name: `eden-rfq-intake` (uploaded to Cloudflare; one deployment; **workers.dev subdomain disabled**, not publicly accessible)
 - D1 database: `eden-rfq-intake` (created; ID `6df5580a-7685-45ec-9127-c8cb4061b6a3`)
 - Worker binding: `RFQ_DB` → this **dedicated** database only
 - Source entry: `rfq-worker/src/index.js`
@@ -12,7 +12,7 @@ This is a **separate** Cloudflare Worker and D1 database for multi-item RFQs. Th
 - Public client config: `assets/js/rfq-config.js` starts with `enabled:false` and an empty Turnstile site key.
 
 ## Activation requirements
-1. Deploy the Worker as a separate application with its `RFQ_DB` binding. Verify `GET /health` responds on its assigned Worker URL.
+1. The Worker is uploaded with the `RFQ_DB` binding verified against the dedicated D1 database. Before activation, enable an approved staging/public route, verify `GET /health`, and test the API end to end.
 2. Register a Cloudflare Turnstile site key for `edenindustrialsystems.com`. Configure the **private** `TURNSTILE_SECRET_KEY` on the Worker; put only its public site key in `assets/js/rfq-config.js`.
 3. Configure a verified email-sending identity and Worker secrets `MAIL_API_KEY` and `MAIL_FROM`. The current notification adapter sends through Resend. Before activating, authorize and verify the sender, and confirm delivery to `sales@edenindustrialsystems.com`.
 4. Test two CET lines and one CSC using a staging hostname/site key. Verify DB rows, one reference, idempotent retry, notification status and customer confirmation.
