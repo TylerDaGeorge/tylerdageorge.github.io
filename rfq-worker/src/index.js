@@ -61,38 +61,76 @@ function cors(origin){
  return ORIGINS.has(origin)?{'access-control-allow-origin':origin,'vary':'Origin','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type, x-turnstile-token','access-control-max-age':'600'}:{};
 }
 function ref(id){return 'EIS-RFQ-'+String(id).padStart(6,'0');}
-async function notify(env,id){
- if(!env.MAIL_API_KEY||!env.MAIL_FROM)return; // Keep durable pending status; never falsely claim mail sent.
+const MAIL_RETRY_LIMIT=6;
+const RETRY_LEASE_MS=2*60*1000;
+const MAX_RETRY_BATCH=15;
+const iso=ms=>new Date(ms).toISOString();
+async function notify(env,id,now=Date.now()){
+ if(!env.MAIL_API_KEY||!env.MAIL_FROM)return false;
+ // Atomic claim prevents concurrent client retries and cron runs sending twice.
+ const leasedUntil=iso(now+RETRY_LEASE_MS);
+ const claim=await env.RFQ_DB.prepare(
+   "UPDATE rfqs SET notification_attempts=notification_attempts+1, notification_claimed_until=? WHERE id=? AND notification_status IN ('pending','failed') AND notification_attempts<? AND (notification_claimed_until IS NULL OR notification_claimed_until<=?) AND (notification_next_attempt_at IS NULL OR notification_next_attempt_at<=?)"
+ ).bind(leasedUntil,id,MAIL_RETRY_LIMIT,iso(now),iso(now)).run();
+ if(!claim?.meta?.changes)return false;
  const record=await env.RFQ_DB.prepare('SELECT * FROM rfqs WHERE id=?').bind(id).first();
- if(!record||record.notification_status==='sent')return;
+ if(!record)return false;
  const lines=(await env.RFQ_DB.prepare('SELECT * FROM rfq_lines WHERE rfq_id=? ORDER BY line_no').bind(id).all()).results||[];
  const content=[
- 'New Eden RFQ '+ref(id),
- 'Name: '+record.customer_name,'Company: '+record.company,'Email: '+record.email,'Phone: '+(record.phone||''),
- 'Destination: '+[record.destination_country,record.destination_postal].filter(Boolean).join(' '),
- 'Timeframe: '+(record.timeframe||''),'Notes: '+(record.notes||''),
- ...lines.flatMap(x=>['','Line '+x.line_no+': '+x.product_family.toUpperCase()+' / '+x.sku,'Quantity: '+x.quantity,'Options: '+x.options_json,'Notes: '+x.notes])
+   'New Eden RFQ '+ref(id),
+   'Name: '+record.customer_name,'Company: '+record.company,'Email: '+record.email,'Phone: '+(record.phone||''),
+   'Destination: '+[record.destination_country,record.destination_postal].filter(Boolean).join(' '),
+   'Timeframe: '+(record.timeframe||''),'Notes: '+(record.notes||''),
+   ...lines.flatMap(x=>['','Line '+x.line_no+': '+x.product_family.toUpperCase()+' / '+x.sku,'Quantity: '+x.quantity,'Options: '+x.options_json,'Notes: '+x.notes])
  ].join('\n');
- try{
-  const response=await fetch('https://api.resend.com/emails',{
-   method:'POST',
-   headers:{authorization:'Bearer '+env.MAIL_API_KEY,'content-type':'application/json'},
-   body:JSON.stringify({from:env.MAIL_FROM,to:['sales@edenindustrialsystems.com'],subject:'New '+ref(id)+' — '+record.company,text:content})
-  });
-  if(!response.ok)throw Error('Mail delivery API rejected notification.');
-  await env.RFQ_DB.prepare("UPDATE rfqs SET notification_status='sent' WHERE id=?").bind(id).run();
+ try {
+   const response=await fetch('https://api.resend.com/emails',{
+     method:'POST',
+     headers:{
+       authorization:'Bearer '+env.MAIL_API_KEY,
+       'content-type':'application/json',
+       'Idempotency-Key':'eden-rfq-notification-'+String(id)
+     },
+     body:JSON.stringify({
+       from:env.MAIL_FROM,
+       to:['sales@edenindustrialsystems.com'],
+       reply_to:record.email,
+       subject:'New '+ref(id)+' — '+record.company.replace(/[\r\n]/g,' ').slice(0,110),
+       text:content
+     })
+   });
+   if(!response.ok)throw Error('Mail provider did not accept notification.');
+   await env.RFQ_DB.prepare(
+     "UPDATE rfqs SET notification_status='sent', notification_claimed_until=NULL, notification_next_attempt_at=NULL WHERE id=?"
+   ).bind(id).run();
+   return true;
  }catch(error){
-  await env.RFQ_DB.prepare("UPDATE rfqs SET notification_status='failed' WHERE id=? AND notification_status!='sent'").bind(id).run();
-  console.error('RFQ notification failed for',ref(id));
+   const delay=Math.min(12*60*60*1000,Math.pow(2,record.notification_attempts)*5*60*1000);
+   try {
+     await env.RFQ_DB.prepare(
+       "UPDATE rfqs SET notification_status='failed', notification_claimed_until=NULL, notification_next_attempt_at=? WHERE id=?"
+     ).bind(iso(Date.now()+delay),id).run();
+   }catch(_){ /* Keep existing lease; the scheduler can recover when it expires. */ }
+   console.error('RFQ notification needs retry:',ref(id));
+   return false;
  }
 }
+async function retryNotifications(env){
+ if(!env.RFQ_DB||!env.MAIL_API_KEY||!env.MAIL_FROM)return;
+ const now=iso(Date.now());
+ const rows=(await env.RFQ_DB.prepare(
+   "SELECT id FROM rfqs WHERE notification_status IN ('pending','failed') AND notification_attempts<? AND (notification_next_attempt_at IS NULL OR notification_next_attempt_at<=?) AND (notification_claimed_until IS NULL OR notification_claimed_until<=?) ORDER BY id LIMIT ?"
+ ).bind(MAIL_RETRY_LIMIT,now,now,MAX_RETRY_BATCH).all()).results||[];
+ await Promise.allSettled(rows.map(row=>notify(env,row.id)));
+}
 export default {
+ async scheduled(event,env,ctx){ctx.waitUntil(retryNotifications(env));},
  async fetch(request,env,ctx){
   const origin=request.headers.get('Origin')||'';
   const headers=cors(origin);
   if(request.method==='OPTIONS')return ORIGINS.has(origin)?new Response(null,{status:204,headers}):sendJson({error:'Origin not allowed.'},403);
   const url=new URL(request.url);
-  if(url.pathname==='/health'&&request.method==='GET')return sendJson({service:'eden-rfq',status:'ready'});
+  if(url.pathname==='/health'&&request.method==='GET')return sendJson({service:'eden-rfq',status:env.RFQ_ENABLED==='true'?'accepting':'staged'});
   if(url.pathname!=='/api/rfqs'||request.method!=='POST')return sendJson({error:'Not found.'},404,headers);
   if(!ORIGINS.has(origin))return sendJson({error:'Origin not allowed.'},403,headers);
   if(!env.RFQ_DB)return sendJson({error:'Quote intake is temporarily unavailable.'},503,headers);
@@ -114,13 +152,21 @@ export default {
     if(Number(n?.n)===payload.items.length)return sendJson({reference:ref(previous.id),submittedAt:previous.created_at,lineCount:payload.items.length},200,headers);
    }
   }catch(error){return sendJson({error:'Quote intake is temporarily unavailable.'},503,headers);}
-  // New RFQs require verified Turnstile. This endpoint stays inactive until configured.
-  if(!env.TURNSTILE_SECRET_KEY)return sendJson({error:'Quote intake is not yet activated.'},503,headers);
+  // Fail closed unless database, bot check and verified mail provider are configured.
+  if(env.RFQ_ENABLED!=='true'||!env.TURNSTILE_SECRET_KEY||!env.MAIL_API_KEY||!env.MAIL_FROM)
+   return sendJson({error:'Online quote submission is not yet enabled.'},503,headers);
   const token=request.headers.get('x-turnstile-token');
   if(!token)return sendJson({error:'Complete the verification challenge.'},400,headers);
   const form=new FormData();form.set('secret',env.TURNSTILE_SECRET_KEY);form.set('response',token);
-  const verification=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:form});
-  if(!verification.ok||(await verification.json()).success!==true)return sendJson({error:'Verification failed. Please try again.'},400,headers);
+  let verified;
+  try{
+   const verification=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:form});
+   if(!verification.ok)throw Error('Siteverify unavailable.');
+   verified=await verification.json();
+  }catch(error){return sendJson({error:'Verification is temporarily unavailable. Please retry.'},503,headers);}
+  if(verified?.success!==true||verified.action!=='rfq_submit'||
+     !['edenindustrialsystems.com','www.edenindustrialsystems.com'].includes(verified.hostname))
+    return sendJson({error:'Verification failed. Please complete the challenge again.'},400,headers);
   try{
    const hash=await fingerprint(payload);
    const d=env.RFQ_DB;
