@@ -2,6 +2,8 @@
 // SolidWorks remains the manufacturing source of truth.
 (async()=>{
  const host=document.getElementById('cet-3d');if(!host)return;
+ // Defer WebGL loading until explicitly requested. The 2D CAD image remains the default.
+ if(host.hidden) await new Promise(resolve=>host.addEventListener('eis-3d-activate',resolve,{once:true}));
  try{
  const THREE=await import('https://esm.sh/three@0.160.1');
  const {OrbitControls}=await import('https://esm.sh/three@0.160.1/examples/jsm/controls/OrbitControls.js');
@@ -98,5 +100,5 @@
  build();resize();
  let active=true;const observer=new IntersectionObserver(es=>{active=es[0]?.isIntersecting??true});observer.observe(host);
  function animate(){requestAnimationFrame(animate);if(active){controls.update();renderer.render(scene,camera)}}animate();
- }catch(err){host.textContent='3D preview unavailable. Configuration and quote tools remain available.';console.error('CET 3D preview:',err)}
+ }catch(err){host.hidden=true;document.getElementById('cet-image-wrapper').hidden=false;const toggle=document.getElementById('cet-enable-3d');if(toggle){toggle.textContent='3D unavailable';toggle.disabled=true;}console.warn('CET 3D preview unavailable:',err)}
 })();
