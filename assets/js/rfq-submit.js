@@ -89,6 +89,7 @@
       try {
         widget=window.turnstile.render('#rfq-challenge',{
           sitekey:cfg.turnstileSiteKey,
+          action:'rfq_submit',
           callback:result=>{token=result;submit.disabled=!lines.length;status.textContent='Verification complete. You can submit your RFQ.';},
           'expired-callback':()=>{token=null;submit.disabled=true;status.textContent='Verification expired. Please complete it again.';},
           'error-callback':()=>{token=null;submit.disabled=true;status.textContent='Verification unavailable. Try again later.';}
@@ -104,6 +105,11 @@
     if(processing || !active())return;
     errorBox.hidden=true;
     if(!lines.length) {fail('Your quote basket is empty.');return;}
+    let latest;
+    try{latest=basket.getItems();}catch(e){fail('Your saved quote basket could not be read.');return;}
+    if(JSON.stringify(latest)!==JSON.stringify(lines)){
+      fail('Your basket changed in another tab. Reload and review it before submitting.');return;
+    }
     if(!form.checkValidity()){form.reportValidity();return;}
     if(!token){fail('Complete the verification challenge.');return;}
     processing=true;submit.disabled=true;status.textContent='Submitting your request…';
