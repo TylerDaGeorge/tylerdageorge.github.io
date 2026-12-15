@@ -98,6 +98,7 @@
     const [w,d,h]=button.dataset.cetPreset.split(',');
     el('cet-type').value='ST';el('cet-material').value='SST';
     choose('cet-width',w);choose('cet-depth',d);choose('cet-height',h);
+    for(const id of ['cet-width','cet-depth','cet-height']) el(id).dispatchEvent(new Event('change',{bubbles:true}));
     render();el('configure-title').scrollIntoView({behavior:'smooth',block:'start'});
   }));
   document.querySelectorAll('[data-cet-style]').forEach(a=>a.addEventListener('click',()=>{
