@@ -8,12 +8,15 @@
   const description=document.getElementById('cet-selected-description'), estimate=document.getElementById('cet-selected-pricing');
   const editLink=document.getElementById('cet-edit-link'), cetNotes=document.getElementById('cet-application');
   const application=document.getElementById('application');
+  let initialSku='',initialOptions='';
   const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
   const groups=[...document.querySelectorAll('[data-eis-product-section]')];
   const onlyDigits=x=>/^\d{1,4}$/.test(x||'');
   const configured=()=>['width','depth','height'].every(k=>onlyDigits(q.get(k)));
   const standard=()=>configured() && q.get('tabletop')==='ST' && q.get('material')==='SST' && q.get('height')==='30' && ((q.get('width')==='48'&&q.get('depth')==='24')||(q.get('width')==='72'&&q.get('depth')==='30'));
   function showGroup(type) {
+    if(type===q.get('product')) {sku.value=initialSku; options.value=initialOptions;}
+    else {sku.value='';options.value='';}
     const isCET=type==='cet',isCSC=type==='csc';
     groups.forEach(fieldset=>{
       const show=fieldset.dataset.eisProductSection===(isCET?'cet':isCSC?'csc':'general');
@@ -48,6 +51,7 @@
       editLink.href='/tables/?'+edit.toString()+'#configure-title';
     }
   }
+  initialSku=sku.value; initialOptions=options.value;
   product.addEventListener('change',()=>showGroup(product.value));
   qty.addEventListener('input',updateSummary);
   form.addEventListener('submit',event=>{
