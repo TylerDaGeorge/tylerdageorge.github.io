@@ -5,7 +5,7 @@ Status: Staged in feature branch; online RFQ submissions disabled and not deploy
 ## Completed
 - PR #63 (Phase 3A/B) was merged into `main` at `94868b29`.
 - Separate Cloudflare D1 database created: `eden-rfq-intake`, UUID `6df5580a-7685-45ec-9127-c8cb4061b6a3`. The `rfqs` and `rfq_lines` tables and their indexes were applied and verified.
-- Existing `eden-stripe-checkout` Worker and `eden-stripe-orders` D1 database have not been altered.
+- The isolated `eden-rfq-intake` Worker was uploaded successfully, with its `RFQ_DB` binding verified in Cloudflare settings. One deployment exists; its workers.dev subdomain and previews are disabled. Existing `eden-stripe-checkout` Worker and `eden-stripe-orders` D1 database have not been altered.
 - New RFQ Worker source at `rfq-worker/src/index.js`, with request validation, SKU/options matching, Turnstile requirements, idempotent client submission key, transactional D1 line writes, sequential-ID-derived `EIS-RFQ-000001` reference format, and optional Resend sales notification adapter.
 - New `/quote-request/` page, scoped CSS and guarded browser-side submit client.
 - Basket page includes an online submission link, but it stays hidden unless `assets/js/rfq-config.js` is explicitly enabled.
@@ -19,7 +19,7 @@ Status: Staged in feature branch; online RFQ submissions disabled and not deploy
 - No production submissions were made and no customer records were created.
 
 ## Activation still required
-1. Deploy the isolated `eden-rfq-intake` Worker, bind `RFQ_DB` exclusively to the dedicated RFQ D1 database, and confirm its actual workers.dev URL.
+1. The isolated Worker and dedicated D1 binding are deployed and verified. Before activation, enable an appropriate route/staging hostname and verify the actual URL and `GET /health` response.
 2. Provision a Turnstile site key and Worker-only secret; enforce server verification and test with a staging domain.
 3. Configure a verified outbound mail provider. The current source supports Resend secrets `MAIL_API_KEY` and `MAIL_FROM`; verify notifications actually reach sales@edenindustrialsystems.com.
 4. End-to-end test: two standard CETs and one CSC, multiple lines, quantity edits, failure recovery, duplicate submit/idempotency, notification status and replay protection.
