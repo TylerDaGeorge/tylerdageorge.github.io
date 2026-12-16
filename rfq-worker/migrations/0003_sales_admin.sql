@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS quotes (
  rfq_id INTEGER NOT NULL REFERENCES rfqs(id),
  quote_number TEXT,
  revision INTEGER NOT NULL DEFAULT 0 CHECK(revision>=0),
- status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','sent','accepted','declined','expired','superseded')),
+ status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','sending','sent','accepted','declined','expired','superseded')),
  issue_date TEXT,
  valid_until TEXT,
  lead_time TEXT NOT NULL DEFAULT '',
