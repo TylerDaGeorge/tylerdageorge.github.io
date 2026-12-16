@@ -17,6 +17,7 @@ export function renderQuotePdf(q, lines, customer) {
     y=738;line('STAINLESS WORKSTATIONS  |  CONTROLLED ENVIRONMENTS',45,8,'0.90 0.95 0.91');
     y=711;
     line(q.quote_number+'  /  REV '+String.fromCharCode(65+Math.min(q.revision,25)),45,14);
+    if(q.status==='draft'){y=711;line('DRAFT - NOT ISSUED',426,9,'0.72 0.14 0.14');}
     y=693;line('Date: '+(q.issue_date||new Date().toISOString().slice(0,10))+'    Valid until: '+(q.valid_until||'Per confirmation'),45,9);
     y=679;line('Customer: '+customer.company,45,10);
     y=665;line('Attention: '+customer.customer_name+'    Email: '+customer.email,45,9);
@@ -25,6 +26,8 @@ export function renderQuotePdf(q, lines, customer) {
     y=609;line('Item / SKU',45,10);line('Qty',379,10);line('Unit',440,10);line('Ext.',520,10);
     y=599;commands.push('0.76 0.84 0.78 RG 45 594 m 567 594 l S');
     y=578;
+    const workY=y;y=45;line('sales@edenindustrialsystems.com  |  edenindustrialsystems.com',45,8,'0.35 0.43 0.36');
+    y=31;line('Quote for review only. No order is accepted until written confirmation.',45,7,'0.40 0.46 0.41');y=workY;
   };
   const commit=()=>{pages.push(commands.join('\n'));start()};
   const wrap=(txt,max)=>{
