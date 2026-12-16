@@ -135,6 +135,7 @@
       feedback.textContent = (editingLineId ? 'Quote item updated.' : result.merged ? 'Quantity added to your existing quote line.' : 'Table added to your quote basket.') +
         (warning ? ' ' + warning : '');
       el('cet-view-basket').hidden = false;
+      window.EISConversion?.track('cet_quote_basket_added');
     } catch (error) {
       feedback.textContent = error.message || 'Unable to save the quote item.';
     }
