@@ -178,7 +178,7 @@ async function sendQuote(db,env,id){
  const claim=await db.prepare("UPDATE quotes SET status='sending',updated_at=? WHERE id=? AND (status='draft' OR (status='sending' AND updated_at<?))").bind(NOW(),id,old).run();
  if(!claim.meta?.changes)return j({error:'Quote send already in progress.'},409);
  try{
-  const bytes=renderQuotePdf({...quote,issue_date:stamp()},quote.lines,quote);
+  const bytes=renderQuotePdf({...quote,status:'sent',issue_date:stamp()},quote.lines,quote);
   const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{
    authorization:'Bearer '+env.MAIL_API_KEY,'content-type':'application/json',
    'Idempotency-Key':'eden-quote-'+quote.quote_number+'-rev-'+quote.revision
