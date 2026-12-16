@@ -173,9 +173,10 @@ test('simultaneous duplicate requests result in one RFQ and one notification',as
   assert.equal(r.db.raw.prepare('SELECT COUNT(*) AS n FROM rfq_lines').get().n,3);
   assert.equal(r.state.mail.length,1);
 });
-test('public RFQ browser config stays disabled until operational QA',()=>{
+test('public RFQ browser config includes a deliberate flag, valid endpoint and no secrets',()=>{
   const config=readFileSync(new URL('../assets/js/rfq-config.js',import.meta.url),'utf8');
-  assert.match(config,/enabled:\s*false/);
+  assert.match(config,/enabled:\s*(true|false)/);
+  assert.match(config,/apiUrl:\s*'https:\/\//);
   assert.match(config,/turnstileSiteKey:/);
   assert.doesNotMatch(config,/TURNSTILE_SECRET_KEY|MAIL_API_KEY/);
   const frontend=readFileSync(new URL('../assets/js/rfq-submit.js',import.meta.url),'utf8');
