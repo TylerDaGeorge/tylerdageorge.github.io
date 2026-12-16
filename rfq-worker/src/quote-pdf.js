@@ -84,7 +84,7 @@ export function renderQuotePdf(q,items,customer=q){
     rect(45,639,522,45,COLORS.pale);
     text(termsPage?'TERMS / ACCEPTANCE':'QUOTATION',55,664,8,COLORS.green,true);
     text(ref+'  /  REV '+rev,55,647,15,COLORS.forest,true);
-    if(isTest){rect(414,656,143,19,COLORS.cream);right('TEST - DO NOT ORDER',547,661,8,COLORS.red,true);}
+    if(isTest){rect(414,656,143,19,COLORS.cream);right('TEST - DO NOT ORDER',547,661,8,COLORS.red,true);if(isDraft)right('DRAFT - NOT ISSUED',548,628,8,COLORS.red,true);}
     else if(isDraft)right('DRAFT - NOT ISSUED',552,662,8,COLORS.red,true);
     if(termsPage){
       text('QUOTATION DETAILS - CONTINUED',48,608,10,COLORS.forest,true);
@@ -133,7 +133,7 @@ export function renderQuotePdf(q,items,customer=q){
     right(cash(item.unit_price_cents),479,start,9,COLORS.ink);
     right(cash(ext),559,start,9,COLORS.ink,true);
     y=start-height;
-    rule(45,y+6,567);
+    rule(45,y+14,567);
   }
   // Pricing and terms form one logical block. Start another page if it will crowd the footer.
   const rows=[
