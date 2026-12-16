@@ -84,7 +84,7 @@ const formatted=id=>String(id).padStart(6,'0');
 const quoteNo=id=>'EIS-Q-'+formatted(id);
 const orderNo=id=>'EIS-SO-'+formatted(id);
 const stamp=()=>new Date().toISOString().slice(0,10);
-const quoteColumns='q.*,r.company,r.customer_name,r.email,r.phone,r.destination_country,r.destination_postal,r.timeframe,r.notes AS rfq_notes';
+const quoteColumns='q.*,r.company,r.customer_name,r.email,r.phone,r.destination_country,r.destination_postal,r.timeframe,r.notes AS rfq_notes,r.is_test AS is_test';
 async function fullQuote(db,id){
  const row=await db.prepare('SELECT '+quoteColumns+' FROM quotes q JOIN rfqs r ON r.id=q.rfq_id WHERE q.id=?').bind(id).first();
  if(!row)return null;
@@ -93,16 +93,16 @@ async function fullQuote(db,id){
  return row;
 }
 async function fullRfq(db,id){
- const record=await db.prepare('SELECT id,created_at,company,customer_name,email,phone,destination_country,destination_postal,timeframe,notes,status,notification_status FROM rfqs WHERE id=?').bind(id).first();
+ const record=await db.prepare('SELECT id,created_at,company,customer_name,email,phone,destination_country,destination_postal,timeframe,notes,status,notification_status,is_test FROM rfqs WHERE id=?').bind(id).first();
  if(!record)return null;
  record.lines=(await db.prepare('SELECT line_no,product_family,sku,quantity,options_json,notes FROM rfq_lines WHERE rfq_id=? ORDER BY line_no').bind(id).all()).results||[];
  record.quotes=(await db.prepare('SELECT id,quote_number,revision,status,total_cents,created_at,sent_at,accepted_at FROM quotes WHERE rfq_id=? ORDER BY revision DESC').bind(id).all()).results||[];
  return record;
 }
 async function dashboard(db){
- const rfqs=(await db.prepare("SELECT r.id,r.created_at,r.company,r.customer_name,r.status,r.notification_status,COUNT(l.line_no) AS item_count,(SELECT id FROM quotes WHERE rfq_id=r.id ORDER BY revision DESC LIMIT 1) AS latest_quote_id,(SELECT status FROM quotes WHERE rfq_id=r.id ORDER BY revision DESC LIMIT 1) AS latest_quote_status FROM rfqs r LEFT JOIN rfq_lines l ON l.rfq_id=r.id GROUP BY r.id ORDER BY r.id DESC LIMIT 150").all()).results||[];
- const counts=await db.prepare("SELECT COUNT(*) AS all_rfqs, SUM(CASE WHEN status='new' THEN 1 ELSE 0 END) AS new_rfqs FROM rfqs").first();
- const orders=(await db.prepare('SELECT o.id,o.order_number,o.status,o.amount_cents,o.created_at,r.company,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id ORDER BY o.id DESC LIMIT 100').all()).results||[];
+ const rfqs=(await db.prepare("SELECT r.id,r.created_at,r.company,r.customer_name,r.status,r.is_test,r.notification_status,COUNT(l.line_no) AS item_count,(SELECT id FROM quotes WHERE rfq_id=r.id ORDER BY revision DESC LIMIT 1) AS latest_quote_id,(SELECT status FROM quotes WHERE rfq_id=r.id ORDER BY revision DESC LIMIT 1) AS latest_quote_status FROM rfqs r LEFT JOIN rfq_lines l ON l.rfq_id=r.id GROUP BY r.id ORDER BY r.id DESC LIMIT 150").all()).results||[];
+ const counts=await db.prepare("SELECT COUNT(*) AS all_rfqs, SUM(CASE WHEN status='new' AND is_test=0 THEN 1 ELSE 0 END) AS new_rfqs, SUM(CASE WHEN is_test=1 THEN 1 ELSE 0 END) AS test_rfqs, SUM(CASE WHEN is_test=0 THEN 1 ELSE 0 END) AS live_rfqs FROM rfqs").first();
+ const orders=(await db.prepare('SELECT o.id,o.order_number,o.status,o.amount_cents,o.created_at,r.company,r.is_test,o.payment_verification,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id ORDER BY o.id DESC LIMIT 100').all()).results||[];
  return {rfqs,counts,orders};
 }
 async function changeRfqStatus(db,id,body){
@@ -117,6 +117,15 @@ async function changeRfqStatus(db,id,body){
  const update=await db.prepare('UPDATE rfqs SET status=? WHERE id=? AND status=?').bind(body.status,id,current.status).run();
  if(!update.meta?.changes)return j({error:'RFQ changed; refresh.'},409);
  return j({ok:true,status:body.status});
+}
+async function markRfqTest(db,id,body){
+ if(body.is_test!==true)return j({error:'Only explicitly marking an RFQ as TEST is supported. Existing test records require manual audit to reclassify.'},400);
+ const row=await db.prepare('SELECT id,is_test FROM rfqs WHERE id=?').bind(id).first();
+ if(!row)return j({error:'RFQ not found.'},404);
+ if(row.is_test===1)return j({ok:true,alreadyTest:true,is_test:1});
+ const result=await db.prepare('UPDATE rfqs SET is_test=1 WHERE id=? AND is_test=0').bind(id).run();
+ if(!result.meta?.changes)return j({error:'RFQ changed. Refresh.'},409);
+ return j({ok:true,is_test:1});
 }
 async function newQuote(db,rfqId){
  const rfq=await fullRfq(db,rfqId);
@@ -197,8 +206,8 @@ async function sendQuote(db,env,id){
    authorization:'Bearer '+env.MAIL_API_KEY,'content-type':'application/json',
    'Idempotency-Key':'eden-quote-'+quote.quote_number+'-rev-'+quote.revision
   },body:JSON.stringify({from:env.MAIL_FROM,to:[quote.email],reply_to:ADMIN_MAIL,
-    subject:'Eden Industrial Systems quotation '+quote.quote_number+' Rev '+String.fromCharCode(65+quote.revision),
-    text:'Attached is your Eden Industrial Systems quotation '+quote.quote_number+' (Revision '+String.fromCharCode(65+quote.revision)+'). Please review pricing, lead time and terms. Reply to this email with questions or your purchase order. This message is not an order confirmation.',
+    subject:(Number(quote.is_test)===1?'[TEST - NOT VALID] ':'')+'Eden Industrial Systems quotation '+quote.quote_number+' Rev '+String.fromCharCode(65+quote.revision),
+    text:(Number(quote.is_test)===1?'TEST RECORD - NOT VALID FOR PURCHASE OR FULFILLMENT.\n\n':'')+'Attached is your Eden Industrial Systems quotation '+quote.quote_number+' (Revision '+String.fromCharCode(65+quote.revision)+'). Please review pricing, lead time and terms. Reply to this email with questions or your purchase order. This message is not an order confirmation.',
     attachments:[{filename:quote.quote_number+'-Rev'+String.fromCharCode(65+quote.revision)+'.pdf',content:pdfBase64(bytes)}]})});
   if(!response.ok)throw Error('Email provider declined the message.');
   const sent=await response.json();
@@ -250,11 +259,14 @@ async function convertOrder(db,id,body){
  if(old)return j({ok:true,existing:true,orderId:old.id,orderNumber:old.order_number});
  if(quote.status!=='accepted')return j({error:'Only accepted quotations can become sales orders.'},409);
  const gate=body.payment_gate;
- if(!['paid','terms_approved'].includes(gate))return j({error:'Confirm payment received or approved credit terms.'},400);
+ if(!['paid','terms_approved'].includes(gate))return j({error:'Record a manually confirmed payment or manually approved credit terms.'},400);
+ if(body.payment_verification==='stripe_verified'||body.stripe_verified===true)
+  return j({error:'Stripe verification cannot be set manually. A trusted Stripe integration is required.'},400);
+ const paymentVerification=gate==='paid'?'manual_recorded':'unverified';
  const po=one(body.customer_po??quote.customer_po??'',120);
  if(!po)return j({error:'Customer purchase order reference is required.'},400);
  const statements=[
-  db.prepare("INSERT INTO sales_orders(quote_id,rfq_id,customer_po,payment_gate,amount_cents) VALUES(?,?,?,?,?)").bind(id,quote.rfq_id,po,gate,quote.total_cents),
+  db.prepare("INSERT INTO sales_orders(quote_id,rfq_id,customer_po,payment_gate,payment_verification,amount_cents) VALUES(?,?,?,?,?,?)").bind(id,quote.rfq_id,po,gate,paymentVerification,quote.total_cents),
   db.prepare("INSERT INTO sales_order_lines(order_id,line_no,sku,description,quantity,unit_price_cents) SELECT o.id,l.line_no,l.sku,l.description,l.quantity,l.unit_price_cents FROM sales_orders o JOIN quote_lines l ON l.quote_id=o.quote_id WHERE o.quote_id=?").bind(id),
   db.prepare("UPDATE rfqs SET status='closed' WHERE id=?").bind(quote.rfq_id)
  ];
@@ -265,8 +277,9 @@ async function convertOrder(db,id,body){
  return j({ok:true,orderId:order.id,orderNumber:orderNo(order.id)},201);
 }
 async function orderStatus(db,id,body){
- const order=await db.prepare('SELECT id,status FROM sales_orders WHERE id=?').bind(id).first();
+ const order=await db.prepare('SELECT o.id,o.status,r.is_test FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id WHERE o.id=?').bind(id).first();
  if(!order)return j({error:'Order not found.'},404);
+ if(order.is_test===1&&body.status!=='cancelled')return j({error:'TEST orders cannot advance to production or shipping. Cancel the test order.'},409);
  const allowed={pending:['in_production','cancelled'],in_production:['ready_to_ship','cancelled'],ready_to_ship:['shipped'],shipped:['completed'],completed:[],cancelled:[]};
  if(!allowed[order.status]?.includes(body.status))return j({error:'Invalid order transition.'},409);
  const update=await db.prepare('UPDATE sales_orders SET status=?,updated_at=? WHERE id=? AND status=?').bind(body.status,NOW(),id,order.status).run();
@@ -277,12 +290,14 @@ async function handleApi(request,env,url){
  const path=url.pathname,method=request.method,db=env.RFQ_DB;
  const rfqMatch=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})$/);
  const rfqStatusMatch=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})\/status$/);
+ const rfqTestMatch=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})\/test$/);
  const quoteCreate=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})\/quote$/);
  const quoteMatch=path.match(/^\/admin\/api\/quotes\/(\d{1,9})(?:\/(pdf|send|revise|decision|order))?$/);
  const orderMatch=path.match(/^\/admin\/api\/orders\/(\d{1,9})(?:\/status)?$/);
  if(method==='GET'&&path==='/admin/api/dashboard')return j(await dashboard(db));
  if(method==='GET'&&rfqMatch){const v=await fullRfq(db,Number(rfqMatch[1]));return v?j(v):j({error:'RFQ not found.'},404);}
  if(method==='POST'&&rfqStatusMatch)return changeRfqStatus(db,Number(rfqStatusMatch[1]),await bodyJson(request));
+ if(method==='POST'&&rfqTestMatch)return markRfqTest(db,Number(rfqTestMatch[1]),await bodyJson(request));
  if(method==='POST'&&quoteCreate)return newQuote(db,Number(quoteCreate[1]));
  if(quoteMatch){
   const id=Number(quoteMatch[1]),action=quoteMatch[2];
@@ -294,11 +309,11 @@ async function handleApi(request,env,url){
   if(method==='POST'&&action==='decision')return quoteDecision(db,id,await bodyJson(request));
   if(method==='POST'&&action==='order')return convertOrder(db,id,await bodyJson(request));
  }
- if(method==='GET'&&path==='/admin/api/orders')return j((await db.prepare("SELECT o.*,r.company,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id ORDER BY o.id DESC LIMIT 150").all()).results||[]);
+ if(method==='GET'&&path==='/admin/api/orders')return j((await db.prepare("SELECT o.*,r.company,r.is_test,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id ORDER BY o.id DESC LIMIT 150").all()).results||[]);
  if(orderMatch){
   const id=Number(orderMatch[1]);
   if(method==='GET'&&!path.endsWith('/status')){
-   const order=await db.prepare('SELECT o.*,r.company,r.email,r.customer_name,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id WHERE o.id=?').bind(id).first();
+   const order=await db.prepare('SELECT o.*,r.company,r.email,r.customer_name,r.is_test,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id WHERE o.id=?').bind(id).first();
    if(!order)return j({error:'Order not found.'},404);
    order.lines=(await db.prepare('SELECT * FROM sales_order_lines WHERE order_id=? ORDER BY line_no').bind(id).all()).results||[];
    return j(order);
