@@ -1,3 +1,4 @@
+import { handleAdmin } from './admin.js';
 /* Eden Industrial Systems — isolated RFQ intake Worker.
  * Never operates on Stripe orders. Only reports success after durable D1 persistence.
  * Bind RFQ_DB to dedicated D1 database. Configure verified outbound mail separately.
@@ -130,6 +131,7 @@ export default {
   const headers=cors(origin);
   if(request.method==='OPTIONS')return ORIGINS.has(origin)?new Response(null,{status:204,headers}):sendJson({error:'Origin not allowed.'},403);
   const url=new URL(request.url);
+  if(url.pathname==='/admin'||url.pathname.startsWith('/admin/')) return handleAdmin(request,env);
   if(url.pathname==='/health'&&request.method==='GET')return sendJson({service:'eden-rfq',status:env.RFQ_ENABLED==='true'?'accepting':'staged'});
   if(url.pathname!=='/api/rfqs'||request.method!=='POST')return sendJson({error:'Not found.'},404,headers);
   if(!ORIGINS.has(origin))return sendJson({error:'Origin not allowed.'},403,headers);
