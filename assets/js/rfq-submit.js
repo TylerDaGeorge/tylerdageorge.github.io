@@ -129,6 +129,7 @@
       clearSubmissionKey();
       try {basket.clear();}catch(e){status.textContent='Your request was received. The local basket could not be cleared automatically.';}
       form.hidden=true;success.hidden=false;success.focus();
+      window.EISConversion?.track('rfq_submitted');
     }catch(e){
       fail(e.message||'Could not save your RFQ. Your selections remain available for retry.');
       status.textContent='Your basket is retained. Retry the same request or contact Eden.';
