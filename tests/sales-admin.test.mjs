@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import worker from '../rfq-worker/src/index.js';
 import {renderQuotePdf} from '../rfq-worker/src/quote-pdf.js';
-const sqls=['0001_create_rfqs.sql','0002_notification_retry.sql','0003_sales_admin.sql'];
+const sqls=['0001_create_rfqs.sql','0002_notification_retry.sql','0003_sales_admin.sql','0004_test_and_payment_provenance.sql'];
 const host='https://eden-rfq-intake.sales-30d.workers.dev';
 function memoryDb(){
  const sql=new DatabaseSync(':memory:');
@@ -49,10 +49,11 @@ function setup(){
   assert.match(cookie,/__Host-eis_sales=/);
   return cookie;
  }
- function seedRfq(){
+ function seedRfq(isTest=false){
   db.raw.prepare("INSERT INTO rfqs(submission_key,payload_hash,customer_name,company,email,notification_status) VALUES(?,?,?,?,?,'sent')").run(
    'a-synthetic-test-submission','a'.repeat(64),'Purchasing Test','Sample Device Manufacturing','buyer@example.test');
   db.raw.prepare("INSERT INTO rfq_lines(rfq_id,line_no,product_family,sku,quantity,options_json,notes) VALUES(1,1,'cet','CET-ST-SST-48Wx24Dx30H',2,'{}','prototype')").run();
+  if(isTest)db.raw.exec('UPDATE rfqs SET is_test=1 WHERE id=1');
   db.raw.prepare("INSERT INTO rfq_lines(rfq_id,line_no,product_family,sku,quantity,options_json,notes) VALUES(1,2,'csc','CSC-24Wx12Dx12H-RECIRC-PAINTED-RH-NS-NONE',1,'{}','')").run();
  }
  async function draft(){
@@ -115,6 +116,7 @@ test('quote draft, PDF, send and accepted-order conversion require explicit acti
  assert.equal(saved.lines.length,2);
  assert.equal(saved.customer_po,'PO-123');
  assert.equal(saved.amount_cents,before.total_cents);
+ assert.equal(saved.payment_verification,'unverified');
  const duplicate=await r.call('POST','/admin/api/quotes/'+id+'/order',{payment_gate:'paid'});
  assert.equal(duplicate.status,200);
  const moved=await r.call('POST','/admin/api/orders/1/status',{status:'in_production'});assert.equal(moved.status,200);
@@ -141,6 +143,46 @@ test('RFQ status can be reviewed and closed but a closed request cannot be quote
  const reopened=await r.call('POST','/admin/api/rfqs/1/status',{status:'reviewing'});assert.equal(reopened.status,200);
  assert.equal((await r.call('POST','/admin/api/rfqs/1/quote',{})).status,201);
 });
+test('test flag propagates, marks PDF/email and prevents production',async()=>{
+ const r=setup();r.seedRfq();await r.signin();
+ assert.equal((await r.call('POST','/admin/api/rfqs/1/test',{is_test:true})).status,200);
+ const d=(await r.call('GET','/admin/api/dashboard')).body;
+ assert.equal(d.counts.test_rfqs,1);assert.equal(d.counts.live_rfqs,0);
+ const id=await r.draft();
+ const pdf=await r.call('GET','/admin/api/quotes/'+id+'/pdf');
+ const contents=new TextDecoder().decode(pdf.body);
+ assert.match(contents,/TEST - DO NOT ORDER/);
+ assert.doesNotMatch(contents,/-\$0\.00/);
+ assert.equal((await r.call('POST','/admin/api/quotes/'+id+'/send',{})).status,200);
+ const email=r.emitted.find(x=>x.subject?.includes('quotation'));
+ assert.match(email.subject,/^\[TEST - NOT VALID\]/);
+ assert.match(email.text,/NOT VALID FOR PURCHASE/);
+ const quote=(await r.call('GET','/admin/api/quotes/'+id)).body;
+ assert.equal(quote.is_test,1);
+ assert.equal((await r.call('POST','/admin/api/quotes/'+id+'/decision',{status:'accepted',customer_po:'TEST-PO'})).status,200);
+ const conversion=await r.call('POST','/admin/api/quotes/'+id+'/order',{customer_po:'TEST-PO',payment_gate:'paid'});
+ assert.equal(conversion.status,201);
+ const order=(await r.call('GET','/admin/api/orders/'+conversion.body.orderId)).body;
+ assert.equal(order.is_test,1);assert.equal(order.payment_verification,'manual_recorded');
+ assert.equal((await r.call('POST','/admin/api/orders/1/status',{status:'in_production'})).status,409);
+ assert.equal((await r.call('POST','/admin/api/orders/1/status',{status:'cancelled'})).status,200);
+});
+test('customer input cannot claim Stripe verification',async()=>{
+ const r=setup();r.seedRfq();await r.signin();const id=await r.draft();
+ assert.equal((await r.call('POST','/admin/api/quotes/'+id+'/send',{})).status,200);
+ assert.equal((await r.call('POST','/admin/api/quotes/'+id+'/decision',{status:'accepted',customer_po:'PO-321'})).status,200);
+ const bad=await r.call('POST','/admin/api/quotes/'+id+'/order',{customer_po:'PO-321',payment_gate:'paid',payment_verification:'stripe_verified'});
+ assert.equal(bad.status,400);
+ assert.equal(r.db.raw.prepare('SELECT COUNT(*) AS n FROM sales_orders').get().n,0);
+ const good=await r.call('POST','/admin/api/quotes/'+id+'/order',{customer_po:'PO-321',payment_gate:'paid'});
+ assert.equal(good.status,201);
+ assert.equal((await r.call('GET','/admin/api/orders/'+good.body.orderId)).body.payment_verification,'manual_recorded');
+});
+test('test classification cannot be removed via admin API',async()=>{
+ const r=setup();r.seedRfq(true);await r.signin();
+ assert.equal((await r.call('POST','/admin/api/rfqs/1/test',{is_test:false})).status,400);
+ assert.equal(r.db.raw.prepare('SELECT is_test FROM rfqs WHERE id=1').get().is_test,1);
+});
 test('pdf generator paginates long quotations safely',()=>{
  const lines=Array.from({length:24},(_,i)=>({quantity:2,unit_price_cents:125000,sku:'CET-ST-SST-48Wx24Dx30H-'+i,description:'Long item with a detailed cleanroom product specification '+i}));
  const q={quote_number:'EIS-Q-000005',revision:2,issue_date:'2026-12-15',valid_until:'2027-01-15',total_cents:6000000,
@@ -150,4 +192,7 @@ test('pdf generator paginates long quotations safely',()=>{
  assert.match(pdf,/^%PDF-1.4/);
  assert.ok((pdf.match(/\/Type \/Page /g)||[]).length>=2);
  assert.ok(pdf.includes('xref'));
+ assert.match(pdf,/EDEN/);
+ assert.match(pdf,/ACCEPTANCE \/ NEXT STEPS/);
+ assert.doesNotMatch(pdf,/-\$0\.00/);
 });
