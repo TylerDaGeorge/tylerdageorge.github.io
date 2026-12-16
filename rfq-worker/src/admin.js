@@ -105,9 +105,23 @@ async function dashboard(db){
  const orders=(await db.prepare('SELECT o.id,o.order_number,o.status,o.amount_cents,o.created_at,r.company,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id ORDER BY o.id DESC LIMIT 100').all()).results||[];
  return {rfqs,counts,orders};
 }
+async function changeRfqStatus(db,id,body){
+ const current=await db.prepare('SELECT status FROM rfqs WHERE id=?').bind(id).first();
+ if(!current)return j({error:'RFQ not found.'},404);
+ const transitions={new:['reviewing','closed'],reviewing:['closed'],quoted:['closed'],closed:['reviewing']};
+ if(!transitions[current.status]?.includes(body.status))return j({error:'Invalid RFQ status change.'},409);
+ if(current.status==='closed'&&body.status==='reviewing'){
+  const order=await db.prepare('SELECT id FROM sales_orders WHERE rfq_id=? LIMIT 1').bind(id).first();
+  if(order)return j({error:'An RFQ with a sales order cannot be reopened.'},409);
+ }
+ const update=await db.prepare('UPDATE rfqs SET status=? WHERE id=? AND status=?').bind(body.status,id,current.status).run();
+ if(!update.meta?.changes)return j({error:'RFQ changed; refresh.'},409);
+ return j({ok:true,status:body.status});
+}
 async function newQuote(db,rfqId){
  const rfq=await fullRfq(db,rfqId);
  if(!rfq) return j({error:'RFQ not found.'},404);
+ if(rfq.status==='closed')return j({error:'Reopen this closed RFQ before creating a quote.'},409);
  if(rfq.quotes.length)return j({error:'This RFQ already has a quote; create a revision instead.'},409);
  const quoteNumber=quoteNo(rfqId);
  const queries=[
@@ -262,11 +276,13 @@ async function orderStatus(db,id,body){
 async function handleApi(request,env,url){
  const path=url.pathname,method=request.method,db=env.RFQ_DB;
  const rfqMatch=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})$/);
+ const rfqStatusMatch=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})\/status$/);
  const quoteCreate=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})\/quote$/);
  const quoteMatch=path.match(/^\/admin\/api\/quotes\/(\d{1,9})(?:\/(pdf|send|revise|decision|order))?$/);
  const orderMatch=path.match(/^\/admin\/api\/orders\/(\d{1,9})(?:\/status)?$/);
  if(method==='GET'&&path==='/admin/api/dashboard')return j(await dashboard(db));
  if(method==='GET'&&rfqMatch){const v=await fullRfq(db,Number(rfqMatch[1]));return v?j(v):j({error:'RFQ not found.'},404);}
+ if(method==='POST'&&rfqStatusMatch)return changeRfqStatus(db,Number(rfqStatusMatch[1]),await bodyJson(request));
  if(method==='POST'&&quoteCreate)return newQuote(db,Number(quoteCreate[1]));
  if(quoteMatch){
   const id=Number(quoteMatch[1]),action=quoteMatch[2];
