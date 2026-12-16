@@ -134,6 +134,13 @@ test('sending a revision supersedes the old quote and preserves an immutable his
  assert.equal(original.status,'superseded');
  assert.equal((await r.call('POST','/admin/api/quotes/'+id+'/decision',{status:'accepted',customer_po:'PO-123'})).status,409);
 });
+test('RFQ status can be reviewed and closed but a closed request cannot be quoted',async()=>{
+ const r=setup();r.seedRfq();await r.signin();
+ const closed=await r.call('POST','/admin/api/rfqs/1/status',{status:'closed'});assert.equal(closed.status,200);
+ assert.equal((await r.call('POST','/admin/api/rfqs/1/quote',{})).status,409);
+ const reopened=await r.call('POST','/admin/api/rfqs/1/status',{status:'reviewing'});assert.equal(reopened.status,200);
+ assert.equal((await r.call('POST','/admin/api/rfqs/1/quote',{})).status,201);
+});
 test('pdf generator paginates long quotations safely',()=>{
  const lines=Array.from({length:24},(_,i)=>({quantity:2,unit_price_cents:125000,sku:'CET-ST-SST-48Wx24Dx30H-'+i,description:'Long item with a detailed cleanroom product specification '+i}));
  const q={quote_number:'EIS-Q-000005',revision:2,issue_date:'2026-12-15',valid_until:'2027-01-15',total_cents:6000000,
