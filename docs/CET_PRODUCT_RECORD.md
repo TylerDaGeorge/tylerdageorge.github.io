@@ -23,7 +23,7 @@ Last edited: December 2026 · Current website product baseline
 | 48 W × 24 D × 30 H | 100482430 | A | 65 lb (SolidWorks CAD-calculated) |
 | 72 W × 30 D × 30 H | 100723030 | A | Not populated on drawing |
 
-Online reference naming: family 100 followed by two-digit width, depth and height in inches. The 72-inch source drawing previously referenced 000018; its public reference is 100723030 Rev A. The original PDFs are not in the repository. Publish ZIP links when the user supplies the customer-facing drawings.
+Online reference naming: family 100 followed by two-digit width, depth and height in inches. The 72-inch source drawing previously referenced 000018; its public reference is 100723030 Rev A. The user supplied both public reference PDFs and the CET assembly instruction PDF on December 17, 2026. The public 72-inch PDF drawing number was corrected to 100723030 while retaining Rev A. The drawings are individually packaged at `/assets/downloads/cet/100482430-Rev-A.zip` and `/assets/downloads/cet/100723030-Rev-A.zip`. The assembly instructions are a separate PDF at `/assets/downloads/cet/CET-Assembly-Instructions.pdf`. The public PDFs have company metadata; visible content is unchanged except for the corrected drawing number.
 
 ## Pricing and order policy
 - The current `/tables/cet-prices.json` remains the approved price source. Do not replace catalog figures with guessed values.
