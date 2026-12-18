@@ -11,7 +11,7 @@
     csc: ['width', 'depth', 'height', 'airflow', 'material', 'door', 'shelf', 'gauge']
   };
   var CET_ACCESSORIES = Object.freeze({
-    NONE: 'None — adjustable levelers',
+    NONE: 'None',
     SHELF: 'Lower shelf',
     CASTERS: 'Caster wheels with brakes',
     BOTH: 'Lower shelf + caster wheels with brakes'
