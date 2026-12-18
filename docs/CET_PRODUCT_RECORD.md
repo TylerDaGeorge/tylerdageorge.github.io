@@ -5,8 +5,8 @@ Last edited: December 2026 · Current website product baseline
 - Product family: Clean Environment Table (CET).
 - Standard offer: solid top (ST), Type 304 stainless (SST), brushed #4 finish.
 - SKU format: `CET-ST-SST-[W]Wx[D]Dx[H]H`, where dimensions are inches.
-- Default standard configuration: **48 W × 24 D × 30 H** (`CET-ST-SST-48Wx24Dx30H`).
-- Other documented standard: **72 W × 30 D × 30 H** (`CET-ST-SST-72Wx30Dx30H`).
+- Configurator starting configuration: **48 W × 24 D × 30 H** (`CET-ST-SST-48Wx24Dx30H`).
+- Other reference configuration: **72 W × 30 D × 30 H** (`CET-ST-SST-72Wx30Dx30H`).
 
 ## Structure and construction
 - Worksurface: 18-gauge Type 304 stainless steel, brushed #4 finish.
@@ -21,9 +21,9 @@ Last edited: December 2026 · Current website product baseline
 | Configuration | Drawing | Revision | Approximate weight |
 | --- | --- | --- | --- |
 | 48 W × 24 D × 30 H | 100482430 | A | 65 lb (SolidWorks CAD-calculated) |
-| 72 W × 30 D × 30 H | 000018 | A | Not populated on drawing |
+| 72 W × 30 D × 30 H | 100723030 | A | Not populated on drawing |
 
-The drawing PDFs were supplied in conversation. They are not yet included as downloadable files in this GitHub branch. Do not invent download links. Publish only approved customer-facing versions.
+Online reference naming: family 100 followed by two-digit width, depth and height in inches. The 72-inch source drawing previously referenced 000018; its public reference is 100723030 Rev A. The original PDFs are not in the repository. Publish ZIP links when the user supplies the customer-facing drawings.
 
 ## Pricing and order policy
 - The current `/tables/cet-prices.json` remains the approved price source. Do not replace catalog figures with guessed values.
@@ -32,7 +32,9 @@ The drawing PDFs were supplied in conversation. They are not yet included as dow
 - Published catalog quantities: 1 to 5. Quantities of 6 or more go to project quotation.
 - Perforated top (PT): quotation and engineering review only.
 - 316L (SSTL): quotation and engineering review only.
-- Other dimension combinations: available to request, but subject to engineering review even where legacy catalog pricing exists.
+- All selectable dimensions follow the same made-to-order quote path. Catalog-priced solid 304 configurations use the existing prices regardless of drawing availability.
+- Estimated lead time: ~7 days, confirmed with quote. No stock or quick-ship claims.
+- Optional lower shelf, braked casters instead of levelers, or both. Accessories require quotation; no extra pricing or part number is assumed. The preview shows the base table. The selection is carried separately from the base SKU and transmitted as a line note to the existing RFQ worker.
 - Direct purchase and test checkout are intentionally not on the Phase 2 customer page; purchasing is handled via formal quotation.
 
 ## Pending validation / unreleased claims
@@ -42,8 +44,8 @@ The drawing PDFs were supplied in conversation. They are not yet included as dow
 - Marketing imagery is representative CAD; never label it as a photo of a finished product.
 
 ## Publication guardrails
-- Preserve the default 48×24×30 model.
-- Do not imply every selectable variation is an approved standard model.
+- Preserve 48×24×30 as the initial configurator selection.
+- Treat the two drawings as examples only.
 - If price data fails, keep quote available, show no stale price.
-- If 3D is unavailable, restore the static CAD image.
+- Show 3D by default. If unavailable, display a clear message and retain functional configuration controls.
 - Preserve CET and CSC quote request paths and native Formspree submission.

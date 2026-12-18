@@ -183,3 +183,12 @@ test('public RFQ browser config includes a deliberate flag, valid endpoint and n
   assert.match(frontend,/action:'rfq_submit'/);
   assert.match(frontend,/basket\.clear\(\)/);
 });
+
+test('CET accessory selections survive the existing RFQ line-note contract',async()=>{
+  const r=rig(), body=payload();
+  body.items[0].notes='CET options: Lower shelf + caster wheels with brakes\nCustom note';
+  const response=await r.send(body);
+  assert.equal(response.status,201);
+  assert.equal(r.db.raw.prepare('SELECT notes FROM rfq_lines WHERE line_no=1').get().notes, body.items[0].notes);
+  assert.match(r.state.mail[0].body.text,/Lower shelf \+ caster wheels with brakes/);
+});
