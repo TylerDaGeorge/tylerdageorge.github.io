@@ -29,18 +29,15 @@
     const o = item.options;
     if (item.productFamily === 'cet') {
       return o.width + ' W × ' + o.depth + ' D × ' + o.height + ' H in. · ' +
-        (o.type === 'ST' ? 'solid top' : 'perforated top') + ' · ' + (o.material === 'SST' ? 'Type 304 stainless' : '316L stainless');
+        (o.type === 'ST' ? 'solid top' : 'perforated top') + ' · ' + (o.material === 'SST' ? 'Type 304 stainless' : '316L stainless') + ' · ' + basket.accessoryLabel(item.accessories);
     }
     return o.width + ' W × ' + o.depth + ' D × ' + o.height + ' H in. · ' +
       o.material + ' · ' + o.door + ' door · shelf ' + o.shelf + ' · ' + o.gauge;
   }
-  function standardCET(item) {
-    const o = item.options;
-    return item.productFamily === 'cet' && o.type === 'ST' && o.material === 'SST' && o.height === '30' &&
-      ((o.width === '48' && o.depth === '24') || (o.width === '72' && o.depth === '30'));
-  }
   function linePrice(item) {
-    if (!catalog || !standardCET(item) || item.quantity > 5) return null;
+    const o=item.options;
+    if (!catalog || item.productFamily !== 'cet' || o.type !== 'ST' || o.material !== 'SST' ||
+        item.accessories !== 'NONE' || item.quantity > 5) return null;
     const tiers = catalog.prices && catalog.prices[item.sku];
     const unit = Array.isArray(tiers) ? tiers[item.quantity - 1] : null;
     return Number.isFinite(unit) && unit >= 0 ? { unit: unit, total: unit * item.quantity } : null;
@@ -49,7 +46,7 @@
     const q = new URLSearchParams({ basket_edit: item.clientLineId, quantity: String(item.quantity) });
     const o = item.options;
     if (item.productFamily === 'cet') {
-      q.set('tabletop',o.type);q.set('material',o.material);
+      q.set('tabletop',o.type);q.set('material',o.material);q.set('accessories',item.accessories);
       for (const key of ['width','depth','height']) q.set(key,o[key]);
       return '/tables/?' + q.toString() + '#configure-title';
     }
@@ -140,14 +137,14 @@
       const notes=node('textarea','basket-notes');
       notes.id='basket-notes-'+item.clientLineId;
       notesLabel.htmlFor=notes.id;
-      notes.rows=2;notes.maxLength=500;notes.value=item.notes;
+      notes.rows=2;notes.maxLength=basket.noteLimit(item.accessories);notes.value=item.notes;
       notes.placeholder='Special dimensions, installation or application details.';
       notes.addEventListener('change',()=>{try{basket.setNotes(item.clientLineId,notes.value);status.textContent='Item notes saved.';}catch(error){status.textContent=error.message;}});
       card.append(notesLabel,notes);
       list.append(card);
     });
     total.textContent = pricedAll ? 'Equipment subtotal (excludes freight and tax): '+money(subtotal) :
-      'Some items require engineering quotation. No complete basket total is shown.';
+      'Pricing for some items will be confirmed with your quote.';
   }
   copyButton.addEventListener('click',async()=>{
     if (!latestItems.length) return;

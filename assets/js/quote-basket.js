@@ -10,6 +10,22 @@
     cet: ['type', 'material', 'width', 'depth', 'height'],
     csc: ['width', 'depth', 'height', 'airflow', 'material', 'door', 'shelf', 'gauge']
   };
+  var CET_ACCESSORIES = Object.freeze({
+    NONE: 'None',
+    SHELF: 'Lower shelf',
+    CASTERS: 'Caster wheels with brakes',
+    BOTH: 'Lower shelf + caster wheels with brakes'
+  });
+  function accessoryLabel(code) { return CET_ACCESSORIES[code] || CET_ACCESSORIES.NONE; }
+  // Keep the RFQ Worker v1 contract. Selected accessories are protected in local
+  // basket metadata and travel to the current server as an explicit line note.
+  function accessoryPrefix(code) { return code && code !== 'NONE' ? 'CET options: ' + accessoryLabel(code) : ''; }
+  function noteLimit(code) { var prefix = accessoryPrefix(code); return 500 - (prefix ? prefix.length + 1 : 0); }
+  function wireItem(item) {
+    var prefix = item.productFamily === 'cet' ? accessoryPrefix(item.accessories) : '';
+    return {productFamily:item.productFamily, sku:item.sku, quantity:item.quantity, options:item.options,
+      notes:prefix ? prefix + (item.notes ? '\n' + item.notes : '') : item.notes};
+  }
   var volatileState = { version: VERSION, items: [] };
   var storageAvailable = true;
   var broken = false;
@@ -37,7 +53,9 @@
     if (typeof raw.clientLineId !== 'string' || !/^[a-zA-Z0-9_-]{8,90}$/.test(raw.clientLineId)) fail('Invalid basket line ID.');
     if (typeof raw.sku !== 'string' || !/^[a-zA-Z0-9-]{5,120}$/.test(raw.sku) || raw.sku.indexOf(raw.productFamily.toUpperCase() + '-') !== 0) fail('Invalid SKU.');
     if (!validQty(raw.quantity)) fail('Invalid quantity in saved basket.');
-    if (typeof raw.notes !== 'string' || raw.notes.length > 500) fail('Invalid basket note.');
+    var accessories = raw.productFamily === 'cet' ? (raw.accessories === undefined ? 'NONE' : raw.accessories) : undefined;
+    if (raw.productFamily === 'cet' && !Object.prototype.hasOwnProperty.call(CET_ACCESSORIES, accessories)) fail('Invalid CET options.');
+    if (typeof raw.notes !== 'string' || raw.notes.length > noteLimit(accessories)) fail('Item notes are too long for the selected options.');
     var options = normalizeOptions(raw.productFamily, raw.options);
     if (typeof raw.addedAt !== 'string' || isNaN(Date.parse(raw.addedAt))) fail('Invalid basket date.');
     if (typeof raw.updatedAt !== 'string' || isNaN(Date.parse(raw.updatedAt))) fail('Invalid basket date.');
@@ -46,6 +64,7 @@
       productFamily: raw.productFamily,
       sku: raw.sku,
       quantity: raw.quantity,
+      ...(raw.productFamily === 'cet' ? {accessories: accessories} : {}),
       options: options,
       notes: raw.notes,
       addedAt: raw.addedAt,
@@ -116,6 +135,7 @@
       productFamily: input.productFamily,
       sku: input.sku,
       quantity: Number(input.quantity),
+      accessories: input.accessories,
       options: input.options,
       notes: input.notes == null ? '' : String(input.notes),
       addedAt: addedAt || now,
@@ -124,7 +144,7 @@
   }
   function sameOptions(a, b) {
     return a.productFamily === b.productFamily && a.sku === b.sku &&
-      a.notes === b.notes && JSON.stringify(a.options) === JSON.stringify(b.options);
+      a.notes === b.notes && a.accessories === b.accessories && JSON.stringify(a.options) === JSON.stringify(b.options);
   }
   function mutate(fn) { var state = read(); var value = fn(state.items); write(state); return value; }
   function add(input) {
@@ -165,6 +185,7 @@
     return mutate(function (items) {
       var item = items.find(function (x) { return x.clientLineId === id; });
       if (!item) fail('Quote line was not found.');
+      if(notes.length > noteLimit(item.accessories)) fail('Item notes are too long for the selected options.');
       item.notes = notes; item.updatedAt = new Date().toISOString();
       return copy(item);
     });
@@ -194,7 +215,7 @@
   }
   var api = Object.freeze({
     add: add, replace: replace, setQuantity: setQuantity, setNotes: setNotes,
-    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce
+    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce, accessoryLabel: accessoryLabel, noteLimit: noteLimit, wireItem: wireItem
   });
   win.EISQuoteBasket = api;
   win.addEventListener('storage', function (event) { if (event.key === KEY) announce(); });

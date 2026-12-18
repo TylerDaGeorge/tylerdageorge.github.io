@@ -1,0 +1,86 @@
+/* UI logic and existing quote handoff checks without browser dependencies. */
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+const catalog=JSON.parse(read('tables/cet-prices.json'));
+
+function setup(page,query='') {
+  const html=read(page);
+  const ids=new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>[m[1],element()]));
+  function element() {
+    const listeners={};
+    return {value:'',textContent:'',hidden:false,options:[],children:[],required:false,
+      classList:{toggle(){}},setAttribute(k,v){this[k]=v},
+      addEventListener(name,fn){(listeners[name]??=[]).push(fn)},
+      dispatchEvent(event){for(const fn of listeners[event.type]||[])fn(event)},
+      append(...children){this.children.push(...children);if(children[0]?.value)this.options.push(...children)},
+      querySelectorAll(){return []},focus(){},scrollIntoView(){},setCustomValidity(){},reportValidity(){}};
+  }
+  const el=id=>{assert.ok(ids.has(id),'Missing HTML id: '+id);return ids.get(id)};
+  for(const match of html.matchAll(/<select\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)){
+    const input=el(match[1]);
+    for(const option of match[2].matchAll(/<option([^>]*)>([^<]*)<\/option>/g)){
+      const value=option[1].match(/value="([^"]*)"/)?.[1]??option[2];
+      input.options.push({value});
+      if(input.options.length===1||/\bselected\b/.test(option[1]))input.value=value;
+    }
+  }
+  for(const match of html.matchAll(/<input\b[^>]*\bid="([^"]+)"[^>]*>/g)){
+    el(match[1]).value=match[0].match(/\bvalue="([^"]*)"/)?.[1]??'';
+  }
+  const doc={querySelector:s=>s==='.cet-builder'&&page==='tables/index.html'?{}:null,
+    querySelectorAll:()=>[],getElementById:el,createElement:element,body:element()};
+  let saved=null;
+  const win={localStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},crypto:{randomUUID:require('node:crypto').randomUUID},
+    addEventListener(){},removeEventListener(){},dispatchEvent(){},print(){this.printed=true}};
+  const ctx=vm.createContext({document:doc,window:win,location:{search:query},URLSearchParams,
+    Event:class {constructor(type){this.type=type}},CustomEvent:class {},console,fetch:async()=>({ok:true,json:async()=>catalog})});
+  const run=file=>vm.runInContext(read(file),ctx);
+  run('assets/js/quote-basket.js');
+  const select=(id,value)=>{el(id).value=value;el(id).dispatchEvent({type:'change'})};
+  const click=id=>el(id).dispatchEvent({type:'click',preventDefault(){}});
+  return {el,run,select,click,win,doc,html};
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const qp=url=>new URL(url,'https://edenindustrialsystems.com').searchParams;
+
+test('all priced dimensions share one price label; accessory quote pricing is never guessed',async()=>{
+  const a=setup('tables/index.html');
+  a.run('tables/cet.js');await tick();
+  assert.equal(a.el('cet-price-label').textContent,'Price per table');
+  assert.match(a.el('cet-price-value').textContent,/^\$/);
+  assert.doesNotMatch(a.html,/cet-config-status|Start with a documented size|cet-image-wrapper|cet-enable-3d/);
+  assert.match(a.html,/~7 days — confirmed with quote/);
+  a.select('cet-width','36');a.select('cet-depth','36');
+  assert.equal(qp(a.el('cet-quote-link').href).get('unit_price'),String(catalog.prices['CET-ST-SST-36Wx36Dx30H'][0]));
+  a.click('cet-add-to-basket');
+  for(const opt of ['SHELF','CASTERS','BOTH']){
+    a.select('cet-accessories',opt);
+    assert.equal(a.el('cet-price-value').textContent,'Confirmed with quote');
+    const q=qp(a.el('cet-quote-link').href);
+    assert.equal(q.get('accessories'),opt);assert.equal(q.has('unit_price'),false);
+    a.click('cet-add-to-basket');
+  }
+  assert.equal(a.win.EISQuoteBasket.getItems().length,4);
+  a.click('cet-download');
+  assert.ok(a.win.printed);
+  const summary=a.doc.body.children.at(-1);
+  assert.match(JSON.stringify(summary.children),/Lower shelf \+ caster wheels with brakes/);
+  a.select('cet-accessories','NONE');
+  a.select('cet-quantity','6');assert.equal(qp(a.el('cet-quote-link').href).has('unit_price'),false);
+  a.select('cet-quantity','0');assert.equal(a.el('cet-quote-link')['aria-disabled'],'true');
+});
+test('accessories round-trip through direct quote and edit links with no dimension review requirement',async()=>{
+  const a=setup('tables/index.html','?tabletop=ST&material=SST&width=72&depth=36&height=30&quantity=2&accessories=BOTH');
+  a.run('tables/cet.js');await tick();
+  assert.equal(a.el('cet-accessories').value,'BOTH');
+  const b=setup('request-a-quote/index.html','?'+qp(a.el('cet-quote-link').href));
+  b.run('assets/js/quote-phase2.js');
+  assert.match(b.el('requested-options').value,/Lower shelf \+ caster wheels with brakes/);
+  assert.match(b.el('cet-selected-description').textContent,/Lower shelf \+ caster wheels with brakes/);
+  assert.equal(b.el('cet-application').required,false);
+  assert.equal(qp(b.el('cet-edit-link').href).get('accessories'),'BOTH');
+});

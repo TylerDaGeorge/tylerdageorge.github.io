@@ -55,6 +55,7 @@
       panel.append(entry('strong',(index+1)+'. '+(item.productFamily==='cet'?'Clean Environment Table':'Clean Staging Chamber')));
       panel.append(entry('span',item.sku));
       panel.append(entry('span','Quantity: '+item.quantity));
+      if(item.productFamily==='cet')panel.append(entry('span','Options: '+basket.accessoryLabel(item.accessories)));
       if(item.notes)panel.append(entry('span','Notes: '+item.notes));
       itemsHost.append(panel);
     });
@@ -67,9 +68,7 @@
       destination:{country:val('rfq-country'),postalCode:val('rfq-postal')},
       timeframe:val('rfq-timeframe'),
       notes:text(el('rfq-notes').value,2000),
-      items:lines.map(x=>({
-        productFamily:x.productFamily,sku:x.sku,quantity:x.quantity,options:x.options,notes:x.notes
-      }))
+      items:lines.map(x=>basket.wireItem(x))
     };
   }
   function active() {

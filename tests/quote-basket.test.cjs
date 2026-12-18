@@ -89,3 +89,43 @@ test('blocked storage falls back to temporary memory with a warning',() => {
   assert.equal(a.status().storageAvailable,false);
   assert.match(a.status().warning,/temporary/i);
 });
+
+test('old CET basket entries without accessories still load with levelers',()=>{
+  const shared=store(), a=boot(shared);
+  a.add(cet(48,24));
+  const legacy=JSON.parse(shared.snapshot());
+  delete legacy.items[0].accessories;
+  shared.setItem(KEY,JSON.stringify(legacy));
+  assert.equal(boot(shared).getItems()[0].accessories,'NONE');
+});
+test('CET accessory combinations stay separate and survive edits and reloads',()=>{
+  const shared=store(), a=boot(shared);
+  a.add(cet(36,36));
+  a.add({...cet(36,36),accessories:'SHELF'});
+  const both=a.add({...cet(36,36),accessories:'BOTH'}).clientLineId;
+  a.add({...cet(36,36),accessories:'BOTH'});
+  const b=boot(shared);
+  assert.equal(b.count(),3);
+  assert.equal(b.getItems().find(x=>x.clientLineId===both).quantity,2);
+  b.setNotes(both,'Keep clean');
+  b.replace(both,{...cet(72,30,2,'Keep clean'),accessories:'CASTERS'});
+  const changed=boot(shared).getItems().find(x=>x.clientLineId===both);
+  assert.equal(changed.accessories,'CASTERS');
+  assert.equal(changed.notes,'Keep clean');
+  assert.equal(changed.sku,'CET-ST-SST-72Wx30Dx30H');
+});
+test('wire payload uses accepted RFQ fields and protects accessory details from notes edits',()=>{
+  const a=boot(store()),id=a.add({...cet(48,24),accessories:'BOTH'}).clientLineId;
+  a.setNotes(id,'Custom note');
+  const line=a.getItems()[0], outgoing=a.wireItem(line);
+  assert.equal(outgoing.notes,'CET options: Lower shelf + caster wheels with brakes\nCustom note');
+  assert.equal(outgoing.sku,line.sku);
+  assert.deepEqual(Object.keys(outgoing).sort(),['notes','options','productFamily','quantity','sku']);
+  assert.deepEqual(Object.keys(outgoing.options).sort(),['depth','height','material','type','width']);
+  assert.throws(()=>a.setNotes(id,'x'.repeat(a.noteLimit('BOTH')+1)));
+  assert.throws(()=>a.add({...cet(48,24),accessories:'UNKNOWN'}));
+  a.setNotes(id,'');
+  assert.equal(a.wireItem(a.getItems()[0]).notes,'CET options: Lower shelf + caster wheels with brakes');
+  a.add(csc());
+  assert.equal(a.wireItem(a.getItems()[1]).notes,'');
+});

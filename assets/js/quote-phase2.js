@@ -13,7 +13,7 @@
   const groups=[...document.querySelectorAll('[data-eis-product-section]')];
   const onlyDigits=x=>/^\d{1,4}$/.test(x||'');
   const configured=()=>['width','depth','height'].every(k=>onlyDigits(q.get(k)));
-  const standard=()=>configured() && q.get('tabletop')==='ST' && q.get('material')==='SST' && q.get('height')==='30' && ((q.get('width')==='48'&&q.get('depth')==='24')||(q.get('width')==='72'&&q.get('depth')==='30'));
+  const accessories=()=>['NONE','SHELF','CASTERS','BOTH'].includes(q.get('accessories'))?q.get('accessories'):'NONE';
   function showGroup(type) {
     if(type===q.get('product')) {sku.value=initialSku; options.value=initialOptions;}
     else {sku.value='';options.value='';}
@@ -25,7 +25,7 @@
     });
     summary.hidden=!(isCET&&configured());
     application.required=isCSC;
-    cetNotes.required=isCET&&(q.get('custom')==='1'||(configured()&&!standard()));
+    cetNotes.required=isCET&&q.get('custom')==='1';
     if(isCET&&configured()) updateSummary();
   }
   function updateSummary() {
@@ -34,12 +34,12 @@
     const material=q.get('material')==='SSTL'?'316L stainless':'304 stainless';
     const type=q.get('tabletop')==='PT'?'perforated top':'solid top';
     const units=qty.value && /^\d+$/.test(qty.value)?qty.value:'not entered';
-    description.textContent=`${W} W × ${D} D × ${H} H in. · ${type} · ${material} · quantity ${units}${standard()?' · documented standard size':' · engineering review'}`;
+    description.textContent=`${W} W × ${D} D × ${H} H in. · ${type} · ${material} · quantity ${units} · ${window.EISQuoteBasket.accessoryLabel(accessories())}`;
     const originalQty=q.get('quantity'),total=Number(q.get('estimated_total'));
-    estimate.textContent=originalQty===qty.value && originalQty && Number.isFinite(total) && total>=0 && q.has('estimated_total') ?
+    estimate.textContent=accessories()==='NONE' && originalQty===qty.value && originalQty && Number.isFinite(total) && total>=0 && q.has('estimated_total') ?
       `Equipment estimate from configurator: ${money(total)}. Freight and tax additional; formal quote to follow.` :
       'Equipment pricing and delivery are confirmed with the formal quotation.';
-    options.value=[['top style',q.get('tabletop')],['material',q.get('material')],['width',W],['depth',D],['height',H],['quantity',qty.value]].map(([k,v])=>k+': '+(v||'')).join(' | ');
+    options.value=[['top style',q.get('tabletop')],['material',q.get('material')],['width',W],['depth',D],['height',H],['options',window.EISQuoteBasket.accessoryLabel(accessories())],['quantity',qty.value]].map(([k,v])=>k+': '+(v||'')).join(' | ');
   }
   if(q.get('product')==='cet') {
     product.value='cet';
@@ -47,7 +47,7 @@
       sku.value=q.get('sku')||`CET-${q.get('tabletop')||'ST'}-${q.get('material')||'SST'}-${q.get('width')}Wx${q.get('depth')}Dx${q.get('height')}H`;
       if(q.has('quantity'))qty.value=q.get('quantity');
       const edit=new URLSearchParams();
-      for(const key of ['tabletop','material','width','depth','height','quantity'])if(q.has(key))edit.set(key,q.get(key));
+      for(const key of ['tabletop','material','width','depth','height','quantity','accessories'])if(q.has(key))edit.set(key,q.get(key));
       editLink.href='/tables/?'+edit.toString()+'#configure-title';
     }
   }
