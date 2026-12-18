@@ -15,7 +15,7 @@
     const raw = el('cet-quantity').value;
     const quantity = validQuantity(raw) ? Number(raw) : null;
     const s = {type:el('cet-type').value,material:el('cet-material').value,width:el('cet-width').value,depth:el('cet-depth').value,height:el('cet-height').value,accessories:el('cet-accessories').value,quantity};
-    s.sku = `CET-${s.type}-${s.material}-${s.width}Wx${s.depth}Dx${s.height}H`;
+    s.sku = window.EISQuoteBasket.cetSku(s,s.accessories);
     return s;
   }
   function unitPrice(s) {
@@ -137,13 +137,13 @@
     document.querySelector('.cet-print-sheet')?.remove();
     const sheet=document.createElement('section');sheet.className='cet-print-sheet';
     const rows=[
-      ['Base table SKU',s.sku],
+      ['Configuration SKU',s.sku],
       ['Top style',s.type==='ST'?'Solid':'Perforated (engineering review)'],
       ['Material',s.material==='SST'?'304 stainless steel':'316L stainless steel (review)'],
       ['Dimensions',s.width+' W × '+s.depth+' D × '+s.height+' H in.'],
       ['Quantity',String(s.quantity)],
       ['Options',window.EISQuoteBasket.accessoryLabel(s.accessories)],
-      ['Lead time','~7 days — confirmed with quote'],
+      ['Lead time','~7 days (Confirmed with quote)'],
       ['Price per table',unitPrice(s)!==null?currency(unitPrice(s)):'Confirmed with quote'],
       ['Equipment subtotal',unitPrice(s)!==null?currency(unitPrice(s)*s.quantity):'Quotation required'],
       ['Shipping / freight','Additional, quoted separately']

@@ -4,7 +4,7 @@ Last edited: December 2026 · Current website product baseline
 ## Product identification
 - Product family: Clean Environment Table (CET).
 - Standard offer: solid top (ST), Type 304 stainless (SST), brushed #4 finish.
-- SKU format: `CET-ST-SST-[W]Wx[D]Dx[H]H`, where dimensions are inches.
+- SKU format: `CET-ST-SST-[W]Wx[D]Dx[H]H`, where dimensions are inches. Add `-1` for braked casters, `-2` for lower shelf, or `-1-2` for both. No suffix for included levelers without a shelf.
 - Configurator starting configuration: **48 W × 24 D × 30 H** (`CET-ST-SST-48Wx24Dx30H`).
 - Other reference configuration: **72 W × 30 D × 30 H** (`CET-ST-SST-72Wx30Dx30H`).
 
@@ -33,8 +33,8 @@ Online reference naming: family 100 followed by two-digit width, depth and heigh
 - Perforated top (PT): quotation and engineering review only.
 - 316L (SSTL): quotation and engineering review only.
 - All selectable dimensions follow the same made-to-order quote path. Catalog-priced solid 304 configurations use the existing prices regardless of drawing availability.
-- Estimated lead time: ~7 days, confirmed with quote. No stock or quick-ship claims.
-- Optional lower shelf, braked casters instead of levelers, or both. Accessories require quotation; no extra pricing or part number is assumed. The preview shows the base table. The selection is carried separately from the base SKU and transmitted as a line note to the existing RFQ worker.
+- Estimated lead time: ~7 days (Confirmed with quote). No stock or quick-ship claims.
+- Optional lower shelf, braked casters instead of levelers, or both. Accessories require quotation; no additional prices are assumed. The preview shows the base table. The configured SKU carries the accessory suffix in the configurator, basket, PDF summary and direct quote. RFQ submission retains a compatible base SKU and generated accessory note, plus the configured SKU. Updated RFQ Worker code validates and stores the suffixed SKU; deploy that worker revision to enable suffixed admin RFQ and formal quote lines.
 - Direct purchase and test checkout are intentionally not on the Phase 2 customer page; purchasing is handled via formal quotation.
 
 ## Pending validation / unreleased claims

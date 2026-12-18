@@ -191,4 +191,51 @@ test('CET accessory selections survive the existing RFQ line-note contract',asyn
   assert.equal(response.status,201);
   assert.equal(r.db.raw.prepare('SELECT notes FROM rfq_lines WHERE line_no=1').get().notes, body.items[0].notes);
   assert.match(r.state.mail[0].body.text,/Lower shelf \+ caster wheels with brakes/);
+  assert.equal(r.db.raw.prepare('SELECT sku FROM rfq_lines WHERE line_no=1').get().sku,body.items[0].sku+'-1-2');
+  assert.match(r.state.mail[0].body.text,/CET-ST-SST-48Wx24Dx30H-1-2/);
+});
+
+test('CET options map to the canonical SKU, with a compatible payload',async()=>{
+  const r=rig();
+  const expected=[['Caster wheels with brakes','-1'],['Lower shelf','-2'],['Lower shelf + caster wheels with brakes','-1-2']];
+  for(let i=0;i<expected.length;i++){
+    const body=payload(),[label,suffix]=expected[i],base=body.items[0].sku;
+    body.clientSubmissionId+='-'+i;
+    body.items[0].notes='CET options: '+label;
+    body.items[0].configuredSku=base+suffix;
+    const res=await r.send(body);
+    assert.equal(res.status,201);
+    assert.equal(r.db.raw.prepare('SELECT sku FROM rfq_lines WHERE rfq_id=? AND line_no=1').get(i+1).sku,base+suffix);
+  }
+});
+test('RFQ Worker rejects mismatched configured SKU suffixes',async()=>{
+  const r=rig(),body=payload();
+  body.items[0].notes='CET options: Lower shelf';
+  body.items[0].configuredSku=body.items[0].sku+'-1';
+  assert.equal((await r.send(body)).status,400);
+  assert.equal(r.db.raw.prepare('SELECT COUNT(*) AS n FROM rfqs').get().n,0);
+});
+test('legacy and configured accessory payloads retain the same idempotency identity',async()=>{
+  const r=rig(),body=payload();
+  body.items[0].notes='CET options: Caster wheels with brakes';
+  const first=await r.send(body);
+  assert.equal(first.status,201);
+  body.items[0].configuredSku=body.items[0].sku+'-1';
+  const retry=await r.send(body,{token:false});
+  assert.equal(retry.status,200);
+  assert.equal(retry.json.reference,first.json.reference);
+  assert.equal(r.state.mail.length,1);
+});
+
+test('new Worker preserves the pre-suffix payload hash for existing retries',async()=>{
+  const r=rig(),body=payload();
+  body.items[0].notes='CET options: Caster wheels with brakes';
+  body.items[0].configuredSku=body.items[0].sku+'-1';
+  const legacy={contact:body.contact,destination:{country:body.destination.country,postal:body.destination.postalCode},
+    timeframe:body.timeframe,notes:body.notes,
+    items:body.items.map(({productFamily,sku,quantity,options,notes})=>({productFamily,sku,quantity,options,notes}))};
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(legacy)));
+  const expected=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+  assert.equal((await r.send(body)).status,201);
+  assert.equal(r.db.raw.prepare('SELECT payload_hash FROM rfqs WHERE id=1').get().payload_hash,expected);
 });

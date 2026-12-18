@@ -16,14 +16,22 @@
     CASTERS: 'Caster wheels with brakes',
     BOTH: 'Lower shelf + caster wheels with brakes'
   });
+  const CET_SUFFIXES = Object.freeze({NONE:'', CASTERS:'-1', SHELF:'-2', BOTH:'-1-2'});
   function accessoryLabel(code) { return CET_ACCESSORIES[code] || CET_ACCESSORIES.NONE; }
-  // Keep the RFQ Worker v1 contract. Selected accessories are protected in local
-  // basket metadata and travel to the current server as an explicit line note.
+  function cetSku(options, code='NONE') {
+    if(!Object.prototype.hasOwnProperty.call(CET_SUFFIXES,code)) fail('Invalid CET options.');
+    return 'CET-'+options.type+'-'+options.material+'-'+options.width+'Wx'+options.depth+'Dx'+options.height+'H'+CET_SUFFIXES[code];
+  }
+  // Retain the base SKU and exact existing notes on the wire for compatibility
+  // with deployed RFQ Workers and idempotent retries. New Workers validate and
+  // persist configuredSku; older Workers retain the accessory note.
   function accessoryPrefix(code) { return code && code !== 'NONE' ? 'CET options: ' + accessoryLabel(code) : ''; }
   function noteLimit(code) { var prefix = accessoryPrefix(code); return 500 - (prefix ? prefix.length + 1 : 0); }
   function wireItem(item) {
     var prefix = item.productFamily === 'cet' ? accessoryPrefix(item.accessories) : '';
-    return {productFamily:item.productFamily, sku:item.sku, quantity:item.quantity, options:item.options,
+    return {productFamily:item.productFamily, sku:item.productFamily==='cet'?cetSku(item.options):item.sku,
+      quantity:item.quantity, options:item.options,
+      ...(item.productFamily==='cet' && item.accessories!=='NONE' ? {configuredSku:item.sku} : {}),
       notes:prefix ? prefix + (item.notes ? '\n' + item.notes : '') : item.notes};
   }
   var volatileState = { version: VERSION, items: [] };
@@ -57,12 +65,19 @@
     if (raw.productFamily === 'cet' && !Object.prototype.hasOwnProperty.call(CET_ACCESSORIES, accessories)) fail('Invalid CET options.');
     if (typeof raw.notes !== 'string' || raw.notes.length > noteLimit(accessories)) fail('Item notes are too long for the selected options.');
     var options = normalizeOptions(raw.productFamily, raw.options);
+    var sku=raw.sku;
+    if(raw.productFamily==='cet'){
+      var baseSku=cetSku(options), fullSku=cetSku(options,accessories);
+      // Migrate valid previously saved base-SKU lines when they are read.
+      if(sku!==baseSku && sku!==fullSku) fail('SKU does not match CET configuration.');
+      sku=fullSku;
+    }
     if (typeof raw.addedAt !== 'string' || isNaN(Date.parse(raw.addedAt))) fail('Invalid basket date.');
     if (typeof raw.updatedAt !== 'string' || isNaN(Date.parse(raw.updatedAt))) fail('Invalid basket date.');
     return {
       clientLineId: raw.clientLineId,
       productFamily: raw.productFamily,
-      sku: raw.sku,
+      sku: sku,
       quantity: raw.quantity,
       ...(raw.productFamily === 'cet' ? {accessories: accessories} : {}),
       options: options,
@@ -215,7 +230,7 @@
   }
   var api = Object.freeze({
     add: add, replace: replace, setQuantity: setQuantity, setNotes: setNotes,
-    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce, accessoryLabel: accessoryLabel, noteLimit: noteLimit, wireItem: wireItem
+    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce, accessoryLabel: accessoryLabel, cetSku: cetSku, noteLimit: noteLimit, wireItem: wireItem
   });
   win.EISQuoteBasket = api;
   win.addEventListener('storage', function (event) { if (event.key === KEY) announce(); });
