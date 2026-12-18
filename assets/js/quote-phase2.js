@@ -44,7 +44,7 @@
   if(q.get('product')==='cet') {
     product.value='cet';
     if(configured()){
-      sku.value=q.get('sku')||`CET-${q.get('tabletop')||'ST'}-${q.get('material')||'SST'}-${q.get('width')}Wx${q.get('depth')}Dx${q.get('height')}H`;
+      sku.value=window.EISQuoteBasket.cetSku({type:q.get('tabletop')||'ST',material:q.get('material')||'SST',width:q.get('width'),depth:q.get('depth'),height:q.get('height')},accessories());
       if(q.has('quantity'))qty.value=q.get('quantity');
       const edit=new URLSearchParams();
       for(const key of ['tabletop','material','width','depth','height','quantity','accessories'])if(q.has(key))edit.set(key,q.get(key));

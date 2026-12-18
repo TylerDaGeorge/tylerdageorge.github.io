@@ -112,15 +112,17 @@ test('CET accessory combinations stay separate and survive edits and reloads',()
   const changed=boot(shared).getItems().find(x=>x.clientLineId===both);
   assert.equal(changed.accessories,'CASTERS');
   assert.equal(changed.notes,'Keep clean');
-  assert.equal(changed.sku,'CET-ST-SST-72Wx30Dx30H');
+  assert.equal(changed.sku,'CET-ST-SST-72Wx30Dx30H-1');
 });
 test('wire payload uses accepted RFQ fields and protects accessory details from notes edits',()=>{
   const a=boot(store()),id=a.add({...cet(48,24),accessories:'BOTH'}).clientLineId;
   a.setNotes(id,'Custom note');
   const line=a.getItems()[0], outgoing=a.wireItem(line);
   assert.equal(outgoing.notes,'CET options: Lower shelf + caster wheels with brakes\nCustom note');
-  assert.equal(outgoing.sku,line.sku);
-  assert.deepEqual(Object.keys(outgoing).sort(),['notes','options','productFamily','quantity','sku']);
+  assert.equal(line.sku,'CET-ST-SST-48Wx24Dx30H-1-2');
+  assert.equal(outgoing.sku,'CET-ST-SST-48Wx24Dx30H');
+  assert.equal(outgoing.configuredSku,line.sku);
+  assert.deepEqual(Object.keys(outgoing).sort(),['configuredSku','notes','options','productFamily','quantity','sku']);
   assert.deepEqual(Object.keys(outgoing.options).sort(),['depth','height','material','type','width']);
   assert.throws(()=>a.setNotes(id,'x'.repeat(a.noteLimit('BOTH')+1)));
   assert.throws(()=>a.add({...cet(48,24),accessories:'UNKNOWN'}));
@@ -128,4 +130,20 @@ test('wire payload uses accepted RFQ fields and protects accessory details from 
   assert.equal(a.wireItem(a.getItems()[0]).notes,'CET options: Lower shelf + caster wheels with brakes');
   a.add(csc());
   assert.equal(a.wireItem(a.getItems()[1]).notes,'');
+});
+
+test('CET suffixes are canonical, and previously saved accessory lines migrate without loss',()=>{
+  const shared=store(),a=boot(shared);
+  const suffixes={NONE:'',CASTERS:'-1',SHELF:'-2',BOTH:'-1-2'};
+  for(const [accessories,suffix] of Object.entries(suffixes)){
+    const input={...cet(48,24),accessories};
+    a.add(input);
+    assert.equal(a.getItems().at(-1).sku,input.sku+suffix);
+  }
+  const legacy=JSON.parse(shared.snapshot());
+  legacy.items.forEach(item=>item.sku='CET-ST-SST-48Wx24Dx30H');
+  shared.setItem(KEY,JSON.stringify(legacy));
+  const next=boot(shared);
+  assert.deepEqual(Array.from(next.getItems(),item=>item.sku),Object.values(suffixes).map(s=>'CET-ST-SST-48Wx24Dx30H'+s));
+  assert.throws(()=>next.add({...cet(48,24),accessories:'SHELF',sku:'CET-ST-SST-48Wx24Dx30H-1'}));
 });

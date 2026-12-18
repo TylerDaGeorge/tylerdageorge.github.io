@@ -51,6 +51,7 @@ The RFQ reference derives from the dedicated D1 `rfqs.id` and is not promised to
 
 ## Reliability / security
 - All product options and the SKU are cross-validated server-side.
+- CET accessory suffixes are `-1` (braked casters), `-2` (lower shelf), and `-1-2` (both). New website clients send the compatible base SKU, the suffixed `configuredSku`, and the generated accessory line note. This revision validates those fields and saves the configured SKU to D1. Old clients' accessory notes also receive canonical suffixes. The base SKU and original note remain in the idempotency hash so deployment does not break retries. Deploy the updated Worker to enable the suffix in newly saved RFQs and resulting formal quotes. Existing records are not rewritten.
 - Server does not accept browser-supplied prices or freight amounts.
 - `clientSubmissionId` enforces idempotency; a different request with the same key receives HTTP 409.
 - D1 batch writes all line items transactionally. Customer success is contingent on the database record and complete expected line count.

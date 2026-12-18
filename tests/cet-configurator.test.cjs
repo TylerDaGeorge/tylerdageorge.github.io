@@ -53,7 +53,7 @@ test('all priced dimensions share one price label; accessory quote pricing is ne
   assert.equal(a.el('cet-price-label').textContent,'Price per table');
   assert.match(a.el('cet-price-value').textContent,/^\$/);
   assert.doesNotMatch(a.html,/cet-config-status|Start with a documented size|cet-image-wrapper|cet-enable-3d/);
-  assert.match(a.html,/~7 days — confirmed with quote/);
+  assert.match(a.html,/~7 days \(Confirmed with quote\)/);
   a.select('cet-width','36');a.select('cet-depth','36');
   assert.equal(qp(a.el('cet-quote-link').href).get('unit_price'),String(catalog.prices['CET-ST-SST-36Wx36Dx30H'][0]));
   a.click('cet-add-to-basket');
@@ -62,12 +62,15 @@ test('all priced dimensions share one price label; accessory quote pricing is ne
     assert.equal(a.el('cet-price-value').textContent,'Confirmed with quote');
     const q=qp(a.el('cet-quote-link').href);
     assert.equal(q.get('accessories'),opt);assert.equal(q.has('unit_price'),false);
+    const expected='CET-ST-SST-36Wx36Dx30H'+({SHELF:'-2',CASTERS:'-1',BOTH:'-1-2'})[opt];
+    assert.equal(q.get('sku'),expected);assert.equal(a.el('cet-sku').textContent,expected);
     a.click('cet-add-to-basket');
   }
   assert.equal(a.win.EISQuoteBasket.getItems().length,4);
   a.click('cet-download');
   assert.ok(a.win.printed);
   const summary=a.doc.body.children.at(-1);
+  assert.match(JSON.stringify(summary.children),/CET-ST-SST-36Wx36Dx30H-1-2/);
   assert.match(JSON.stringify(summary.children),/Lower shelf \+ caster wheels with brakes/);
   a.select('cet-accessories','NONE');
   a.select('cet-quantity','6');assert.equal(qp(a.el('cet-quote-link').href).has('unit_price'),false);
@@ -82,5 +85,6 @@ test('accessories round-trip through direct quote and edit links with no dimensi
   assert.match(b.el('requested-options').value,/Lower shelf \+ caster wheels with brakes/);
   assert.match(b.el('cet-selected-description').textContent,/Lower shelf \+ caster wheels with brakes/);
   assert.equal(b.el('cet-application').required,false);
+  assert.equal(b.el('requested-sku').value,'CET-ST-SST-72Wx36Dx30H-1-2');
   assert.equal(qp(b.el('cet-edit-link').href).get('accessories'),'BOTH');
 });

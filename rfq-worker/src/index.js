@@ -13,6 +13,13 @@ const validEmail=email=>typeof email==='string'&&email.length<=254&&/^[^\s@]+@[^
 const isInt=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const digits=(v)=>typeof v==='string'&&/^\d{1,4}$/.test(v);
 const boolString=v=>v==='Yes'||v==='No';
+// Legacy clients send the base SKU with this generated first line. Keep the
+// normalized base SKU in the idempotency hash, and store the configured SKU.
+const CET_OPTION_SUFFIXES=new Map([
+ ['CET options: Caster wheels with brakes','-1'],
+ ['CET options: Lower shelf','-2'],
+ ['CET options: Lower shelf + caster wheels with brakes','-1-2']
+]);
 function normalizeItem(item){
  if(!item||typeof item!=='object'||Array.isArray(item))throw Error('Invalid quote item.');
  const family=item.productFamily,opts=item.options;
@@ -31,9 +38,13 @@ function normalizeItem(item){
   sku=['CSC',opts.width+'Wx'+opts.depth+'Dx'+opts.height+'H',opts.airflow,opts.material,opts.door,opts.shelf==='Yes'?'SH':'NS',opts.gauge].join('-');
  }
  if(Object.keys(opts).some(x=>!fields.includes(x))||fields.some(x=>typeof opts[x]!=='string'))throw Error('Unexpected product options.');
- if(item.sku!==sku)throw Error('SKU does not match product configuration.');
+ const notes=item.notes.trim();
+ const suffix=family==='cet'?(CET_OPTION_SUFFIXES.get(notes.split(/\r?\n/,1)[0])||''):'';
+ const configuredSku=sku+suffix;
+ if(item.sku!==sku && item.sku!==configuredSku)throw Error('SKU does not match product configuration.');
+ if(item.configuredSku!==undefined && (family!=='cet'||item.configuredSku!==configuredSku))throw Error('SKU does not match product configuration.');
  const options=Object.fromEntries(fields.map(k=>[k,opts[k]]));
- return {productFamily:family,sku,quantity:item.quantity,options,notes:item.notes.trim()};
+ return {productFamily:family,sku,quantity:item.quantity,options,notes,configuredSku};
 }
 function normalize(body){
  if(!body||typeof body!=='object'||Array.isArray(body))throw Error('Invalid request.');
@@ -53,7 +64,7 @@ function normalize(body){
  return {key,contact:{name,company,email:email.toLowerCase(),phone},destination:{country,postal},timeframe,notes,items};
 }
 async function fingerprint(value){
- const canonical=JSON.stringify({contact:value.contact,destination:value.destination,timeframe:value.timeframe,notes:value.notes,items:value.items});
+ const canonical=JSON.stringify({contact:value.contact,destination:value.destination,timeframe:value.timeframe,notes:value.notes,items:value.items.map(({configuredSku,...legacy})=>legacy)});
  const bytes=new TextEncoder().encode(canonical);
  const digest=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
@@ -178,7 +189,7 @@ export default {
       payload.destination.country,payload.destination.postal,payload.timeframe,payload.notes),
     ...payload.items.map((item,index)=>d.prepare(
       'INSERT OR IGNORE INTO rfq_lines(rfq_id,line_no,product_family,sku,quantity,options_json,notes) SELECT id,?,?,?,?,?,? FROM rfqs WHERE submission_key=? AND payload_hash=?'
-    ).bind(index+1,item.productFamily,item.sku,item.quantity,JSON.stringify(item.options),item.notes,payload.key,hash))
+    ).bind(index+1,item.productFamily,item.configuredSku,item.quantity,JSON.stringify(item.options),item.notes,payload.key,hash))
    ];
    await d.batch(stmts); // D1 batch executes transactionally.
    const row=await d.prepare('SELECT id,payload_hash,created_at FROM rfqs WHERE submission_key=?').bind(payload.key).first();
