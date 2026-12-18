@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const catalog=JSON.parse(read('tables/cet-prices.json'));
 
-function setup(page,query='') {
+function setup(page,query='',initialBasket=null) {
   const html=read(page);
   const ids=new Map(Array.from(html.matchAll(/\bid="([^"]+)"/g),m=>[m[1],element()]));
   function element() {
@@ -17,6 +17,7 @@ function setup(page,query='') {
       addEventListener(name,fn){(listeners[name]??=[]).push(fn)},
       dispatchEvent(event){for(const fn of listeners[event.type]||[])fn(event)},
       append(...children){this.children.push(...children);if(children[0]?.value)this.options.push(...children)},
+      replaceChildren(...children){this.children=children},
       querySelectorAll(){return []},focus(){},scrollIntoView(){},setCustomValidity(){},reportValidity(){}};
   }
   const el=id=>{assert.ok(ids.has(id),'Missing HTML id: '+id);return ids.get(id)};
@@ -31,18 +32,19 @@ function setup(page,query='') {
   for(const match of html.matchAll(/<input\b[^>]*\bid="([^"]+)"[^>]*>/g)){
     el(match[1]).value=match[0].match(/\bvalue="([^"]*)"/)?.[1]??'';
   }
-  const doc={querySelector:s=>s==='.cet-builder'&&page==='tables/index.html'?{}:null,
+  const doc={querySelector:s=>s==='.cet-builder'&&page==='tables/index.html'?{}:s.startsWith('#')?ids.get(s.slice(1))||null:null,
     querySelectorAll:()=>[],getElementById:el,createElement:element,body:element()};
-  let saved=null;
-  const win={localStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},crypto:{randomUUID:require('node:crypto').randomUUID},
+  let saved=initialBasket;
+  const win={location:{search:query},localStorage:{getItem:()=>saved,setItem:(k,v)=>saved=v},crypto:{randomUUID:require('node:crypto').randomUUID},
     addEventListener(){},removeEventListener(){},dispatchEvent(){},print(){this.printed=true}};
   const ctx=vm.createContext({document:doc,window:win,location:{search:query},URLSearchParams,
     Event:class {constructor(type){this.type=type}},CustomEvent:class {},console,fetch:async()=>({ok:true,json:async()=>catalog})});
   const run=file=>vm.runInContext(read(file),ctx);
+  run('script.js');
   run('assets/js/quote-basket.js');
   const select=(id,value)=>{el(id).value=value;el(id).dispatchEvent({type:'change'})};
   const click=id=>el(id).dispatchEvent({type:'click',preventDefault(){}});
-  return {el,run,select,click,win,doc,html};
+  return {el,run,select,click,win,doc,html,saved:()=>saved};
 }
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const qp=url=>new URL(url,'https://edenindustrialsystems.com').searchParams;
@@ -87,4 +89,44 @@ test('accessories round-trip through direct quote and edit links with no dimensi
   assert.equal(b.el('cet-application').required,false);
   assert.equal(b.el('requested-sku').value,'CET-ST-SST-72Wx36Dx30H-1-2');
   assert.equal(qp(b.el('cet-edit-link').href).get('accessories'),'BOTH');
+});
+
+
+test('legacy 48×24×30 quote links restore all option suffixes after shared prefill and at submission',()=>{
+  const base='CET-ST-SST-48Wx24Dx30H';
+  for(const [accessories,suffix] of Object.entries({NONE:'',CASTERS:'-1',SHELF:'-2',BOTH:'-1-2'})){
+    const b=setup('request-a-quote/index.html','?'+new URLSearchParams({product:'cet',sku:base,tabletop:'ST',material:'SST',width:'48',depth:'24',height:'30',quantity:'1',accessories}));
+    assert.equal(b.el('requested-sku').value,base);
+    b.run('assets/js/quote-phase2.js');
+    assert.equal(b.el('requested-sku').value,base+suffix);
+    b.select('product','custom');
+    assert.equal(b.el('requested-sku').value,'');
+    b.select('product','cet');
+    assert.equal(b.el('requested-sku').value,base+suffix);
+    b.el('quantity').value='2';
+    b.el('quantity').dispatchEvent({type:'input'});
+    assert.equal(b.el('requested-sku').value,base+suffix);
+    // A stale base SKU must never be submitted when options are present.
+    b.el('requested-sku').value=base;
+    b.el('eis-quote-form').dispatchEvent({type:'submit',preventDefault(){assert.fail('Valid quantity rejected');}});
+    assert.equal(b.el('requested-sku').value,base+suffix);
+    assert.match(b.html,/id="requested-sku" name="configured_sku"/);
+  }
+});
+
+test('saved configurator item shows the full SKU in the basket and multi-item quote request',async()=>{
+  const base='CET-ST-SST-48Wx24Dx30H',full=base+'-1-2';
+  const a=setup('tables/index.html','?tabletop=ST&material=SST&width=48&depth=24&height=30&quantity=1&accessories=BOTH');
+  a.run('tables/cet.js');await tick();
+  a.click('cet-add-to-basket');
+  const legacy=JSON.parse(a.saved());
+  legacy.items[0].sku=base;
+  const saved=JSON.stringify(legacy);
+  const b=setup('quote-basket/index.html','',saved);
+  b.run('assets/js/quote-basket-page.js');await tick();
+  assert.equal(b.el('basket-items').children[0].children[1].textContent,full);
+  const c=setup('quote-request/index.html','',saved);
+  c.run('assets/js/rfq-submit.js');
+  assert.equal(c.el('rfq-lines').children[0].children[1].textContent,full);
+  assert.equal(c.win.EISQuoteBasket.wireItem(c.win.EISQuoteBasket.getItems()[0]).configuredSku,full);
 });

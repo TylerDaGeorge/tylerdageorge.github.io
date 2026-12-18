@@ -12,7 +12,7 @@
   const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
   const groups=[...document.querySelectorAll('[data-eis-product-section]')];
   const onlyDigits=x=>/^\d{1,4}$/.test(x||'');
-  const configured=()=>['width','depth','height'].every(k=>onlyDigits(q.get(k)));
+  const configured=()=>q.get('product')==='cet'&&['width','depth','height'].every(k=>onlyDigits(q.get(k)));
   const accessories=()=>['NONE','SHELF','CASTERS','BOTH'].includes(q.get('accessories'))?q.get('accessories'):'NONE';
   function showGroup(type) {
     if(type===q.get('product')) {sku.value=initialSku; options.value=initialOptions;}
@@ -31,6 +31,8 @@
   function updateSummary() {
     if(product.value!=='cet'||!configured())return;
     const W=q.get('width'),D=q.get('depth'),H=q.get('height');
+    // The selected options, not the incoming (possibly legacy) SKU, are authoritative.
+    sku.value=window.EISQuoteBasket.cetSku({type:q.get('tabletop')||'ST',material:q.get('material')||'SST',width:W,depth:D,height:H},accessories());
     const material=q.get('material')==='SSTL'?'316L stainless':'304 stainless';
     const type=q.get('tabletop')==='PT'?'perforated top':'solid top';
     const units=qty.value && /^\d+$/.test(qty.value)?qty.value:'not entered';
@@ -44,7 +46,6 @@
   if(q.get('product')==='cet') {
     product.value='cet';
     if(configured()){
-      sku.value=window.EISQuoteBasket.cetSku({type:q.get('tabletop')||'ST',material:q.get('material')||'SST',width:q.get('width'),depth:q.get('depth'),height:q.get('height')},accessories());
       if(q.has('quantity'))qty.value=q.get('quantity');
       const edit=new URLSearchParams();
       for(const key of ['tabletop','material','width','depth','height','quantity','accessories'])if(q.has(key))edit.set(key,q.get(key));
@@ -59,6 +60,8 @@
       event.preventDefault();qty.setCustomValidity('Enter a whole-number quantity of at least one.');qty.reportValidity();qty.focus();return;
     }
     qty.setCustomValidity('');
+    // Ensure the full configured SKU is in the native form submission.
+    updateSummary();
   });
   qty.addEventListener('input',()=>qty.setCustomValidity(''));
   showGroup(product.value);
