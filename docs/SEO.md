@@ -717,6 +717,8 @@ Do not invent:
 
 If product information is too incomplete, omit Product schema until later.
 
+December 19, 2026: Google Product snippets require a real offer or qualifying review/rating. The CET canonical page uses a single truthful Offer for the default 48 × 24 × 30 solid 304 stainless table, quantity one and no accessories. Keep the initial HTML price and structured Offer synchronized with the corresponding entry in /tables/cet-prices.json; CI checks this. Do not advertise unconfirmed availability or use a variant or bulk price as an offer for a different configuration. The quote-only CSC page uses WebPage structured data until it has eligible product evidence. Neither change makes a ranking or rich-result guarantee.
+
 ---
 
 # 45. Review Schema
