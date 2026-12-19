@@ -239,3 +239,17 @@ test('new Worker preserves the pre-suffix payload hash for existing retries',asy
   assert.equal((await r.send(body)).status,201);
   assert.equal(r.db.raw.prepare('SELECT payload_hash FROM rfqs WHERE id=1').get().payload_hash,expected);
 });
+
+
+test('RFQ persists colored laminate and ESD SKUs with canonical option order',async()=>{
+  const r=rig(),body=payload(),base='CET-LT-BLK-72Wx30Dx30H';
+  body.items=[{productFamily:'cet',sku:base+'-3',configuredSku:base+'-1-2-3',quantity:1,options:{type:'ESD-LT',material:'BLK',width:'72',depth:'30',height:'30'},notes:'CET options: Lower shelf + caster wheels with brakes'},
+    {productFamily:'cet',sku:'CET-LT-WHT-72Wx30Dx30H',quantity:1,options:{type:'LT',material:'WHT',width:'72',depth:'30',height:'30'},notes:''}];
+  assert.equal((await r.send(body)).status,201);
+  const lines=r.db.raw.prepare('SELECT sku FROM rfq_lines ORDER BY line_no').all();
+  assert.deepEqual(lines.map(l=>l.sku),[base+'-1-2-3','CET-LT-WHT-72Wx30Dx30H']);
+  assert.match(r.state.mail[0].body.text,/CET-LT-BLK-72Wx30Dx30H-1-2-3/);
+  body.clientSubmissionId+='-invalid';
+  body.items[0].configuredSku=base+'-3-1-2';
+  assert.equal((await r.send(body)).status,400);
+});

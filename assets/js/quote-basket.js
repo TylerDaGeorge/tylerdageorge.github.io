@@ -17,10 +17,22 @@
     BOTH: 'Lower shelf + caster wheels with brakes'
   });
   const CET_SUFFIXES = Object.freeze({NONE:'', CASTERS:'-1', SHELF:'-2', BOTH:'-1-2'});
+  const CASTER_SURCHARGE=187;
   function accessoryLabel(code) { return CET_ACCESSORIES[code] || CET_ACCESSORIES.NONE; }
+  function hasCasters(code) { return code==='CASTERS'||code==='BOTH'; }
+  function cetTopLabel(type) { return ({ST:'solid top',PT:'perforated top',LT:'laminate top','ESD-LT':'ESD laminate top'})[type]||type; }
+  function isLaminate(type) { return type==='LT'||type==='ESD-LT'; }
+  function cetMaterialLabel(material) { return ({SST:'304 stainless steel',SSTL:'316L stainless steel',WHT:'White',BLK:'Black'})[material]||material; }
+  function validCetSurface(type,material) { return isLaminate(type)?['WHT','BLK'].includes(material):['ST','PT'].includes(type)&&['SST','SSTL'].includes(material); }
+  function cetUnitPrice(catalog, options, quantity, accessories='NONE') {
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>5||options.type!=='ST'||options.material!=='SST'||!['NONE','CASTERS'].includes(accessories))return null;
+    const tier=catalog?.prices?.[cetSku(options)];
+    const value=Array.isArray(tier)?tier[quantity-1]:null;
+    return Number.isFinite(value)&&value>=0?value+(hasCasters(accessories)?CASTER_SURCHARGE:0):null;
+  }
   function cetSku(options, code='NONE') {
     if(!Object.prototype.hasOwnProperty.call(CET_SUFFIXES,code)) fail('Invalid CET options.');
-    return 'CET-'+options.type+'-'+options.material+'-'+options.width+'Wx'+options.depth+'Dx'+options.height+'H'+CET_SUFFIXES[code];
+    return 'CET-'+(isLaminate(options.type)?'LT':options.type)+'-'+options.material+'-'+options.width+'Wx'+options.depth+'Dx'+options.height+'H'+CET_SUFFIXES[code]+(options.type==='ESD-LT'?'-3':'');
   }
   // Retain the base SKU and exact existing notes on the wire for compatibility
   // with deployed RFQ Workers and idempotent retries. New Workers validate and
@@ -67,6 +79,7 @@
     var options = normalizeOptions(raw.productFamily, raw.options);
     var sku=raw.sku;
     if(raw.productFamily==='cet'){
+      if(!validCetSurface(options.type,options.material))fail('Invalid CET worksurface or material.');
       var baseSku=cetSku(options), fullSku=cetSku(options,accessories);
       // Migrate valid previously saved base-SKU lines when they are read.
       if(sku!==baseSku && sku!==fullSku) fail('SKU does not match CET configuration.');
@@ -230,7 +243,7 @@
   }
   var api = Object.freeze({
     add: add, replace: replace, setQuantity: setQuantity, setNotes: setNotes,
-    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce, accessoryLabel: accessoryLabel, cetSku: cetSku, noteLimit: noteLimit, wireItem: wireItem
+    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce, accessoryLabel: accessoryLabel, cetSku: cetSku, cetUnitPrice: cetUnitPrice, cetTopLabel: cetTopLabel, cetMaterialLabel: cetMaterialLabel, isLaminate: isLaminate, validCetSurface: validCetSurface, hasCasters: hasCasters, casterSurcharge: CASTER_SURCHARGE, noteLimit: noteLimit, wireItem: wireItem
   });
   win.EISQuoteBasket = api;
   win.addEventListener('storage', function (event) { if (event.key === KEY) announce(); });

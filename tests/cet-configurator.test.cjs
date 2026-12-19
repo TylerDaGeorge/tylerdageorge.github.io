@@ -49,7 +49,7 @@ function setup(page,query='',initialBasket=null) {
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const qp=url=>new URL(url,'https://edenindustrialsystems.com').searchParams;
 
-test('all priced dimensions share one price label; accessory quote pricing is never guessed',async()=>{
+test('all priced dimensions share one price label; caster surcharge is exact and shelf pricing is never guessed',async()=>{
   const a=setup('tables/index.html');
   a.run('tables/cet.js');await tick();
   assert.equal(a.el('cet-price-label').textContent,'Price per table');
@@ -61,9 +61,17 @@ test('all priced dimensions share one price label; accessory quote pricing is ne
   a.click('cet-add-to-basket');
   for(const opt of ['SHELF','CASTERS','BOTH']){
     a.select('cet-accessories',opt);
-    assert.equal(a.el('cet-price-value').textContent,'Confirmed with quote');
     const q=qp(a.el('cet-quote-link').href);
-    assert.equal(q.get('accessories'),opt);assert.equal(q.has('unit_price'),false);
+    assert.equal(q.get('accessories'),opt);
+    if(opt==='CASTERS'){
+      const price=catalog.prices['CET-ST-SST-36Wx36Dx30H'][0]+187;
+      assert.equal(q.get('unit_price'),String(price));
+      assert.equal(q.get('estimated_total'),String(price));
+      assert.match(a.el('cet-price-value').textContent,/^\$/);
+    }else{
+      assert.equal(a.el('cet-price-value').textContent,'Confirmed with quote');
+      assert.equal(q.has('unit_price'),false);
+    }
     const expected='CET-ST-SST-36Wx36Dx30H'+({SHELF:'-2',CASTERS:'-1',BOTH:'-1-2'})[opt];
     assert.equal(q.get('sku'),expected);assert.equal(a.el('cet-sku').textContent,expected);
     a.click('cet-add-to-basket');
@@ -129,4 +137,95 @@ test('saved configurator item shows the full SKU in the basket and multi-item qu
   c.run('assets/js/rfq-submit.js');
   assert.equal(c.el('rfq-lines').children[0].children[1].textContent,full);
   assert.equal(c.win.EISQuoteBasket.wireItem(c.win.EISQuoteBasket.getItems()[0]).configuredSku,full);
+});
+
+test('caster surcharge applies per table to every priced catalog size and quantity tier',()=>{
+  const a=setup('tables/index.html'),api=a.win.EISQuoteBasket;
+  for(const [sku,prices] of Object.entries(catalog.prices)){
+    const m=sku.match(/^CET-ST-SST-(\d+)Wx(\d+)Dx(\d+)H$/);if(!m)continue;
+    const options={type:'ST',material:'SST',width:m[1],depth:m[2],height:m[3]};
+    for(let qty=1;qty<=5;qty++){
+      assert.equal(api.cetUnitPrice(catalog,options,qty,'CASTERS'),prices[qty-1]+187);
+      assert.equal(api.cetUnitPrice(catalog,options,qty,'BOTH'),null);
+    }
+    assert.equal(api.cetUnitPrice(catalog,options,6,'CASTERS'),null);
+  }
+});
+test('caster pricing survives direct quote and quantity changes and basket review',async()=>{
+  const a=setup('tables/index.html','?tabletop=ST&material=SST&width=72&depth=30&height=30&quantity=2&accessories=CASTERS');
+  a.run('tables/cet.js');await tick();
+  const base='CET-ST-SST-72Wx30Dx30H',price=catalog.prices[base][1]+187;
+  const usd=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
+  assert.equal(a.el('cet-price-value').textContent,usd(price));
+  a.click('cet-add-to-basket');
+  const b=setup('request-a-quote/index.html','?'+qp(a.el('cet-quote-link').href));
+  b.run('assets/js/quote-phase2.js');await tick();
+  assert.ok(b.el('cet-selected-pricing').textContent.includes(usd(price*2)));
+  b.el('quantity').value='3';b.el('quantity').dispatchEvent({type:'input'});
+  assert.ok(b.el('cet-selected-pricing').textContent.includes(usd((catalog.prices[base][2]+187)*3)));
+  const c=setup('quote-basket/index.html','',a.saved());c.run('assets/js/quote-basket-page.js');await tick();
+  assert.ok(c.el('basket-total').textContent.includes(usd(price*2)));
+});
+test('laminate and ESD colors use canonical SKU suffixes and survive quote restoration',async()=>{
+  for(const [surface,color,type,esd] of [['LT-WHT','WHT','LT',false],['LT-BLK','BLK','LT',false],['ESD-LT-WHT','WHT','ESD-LT',true],['ESD-LT-BLK','BLK','ESD-LT',true]]){
+    const a=setup('tables/index.html','?'+new URLSearchParams({tabletop:type,material:color,width:'72',depth:'30',height:'30',quantity:'1'}));
+    a.run('tables/cet.js');await tick();
+    assert.equal(a.el('cet-type').value,surface);assert.equal(a.el('cet-material-field').hidden,true);
+    for(const [opt,suffix] of Object.entries({NONE:'',CASTERS:'-1',SHELF:'-2',BOTH:'-1-2'})){
+      a.select('cet-accessories',opt);
+      const expected='CET-LT-'+color+'-72Wx30Dx30H'+suffix+(esd?'-3':'');
+      assert.equal(a.el('cet-sku').textContent,expected);
+      const q=qp(a.el('cet-quote-link').href);assert.equal(q.get('sku'),expected);assert.equal(q.has('unit_price'),false);
+      a.click('cet-add-to-basket');
+      const b=setup('request-a-quote/index.html','?'+q);
+      b.run('assets/js/quote-phase2.js');await tick();
+      assert.equal(b.el('requested-sku').value,expected);
+      assert.match(b.el('cet-selected-description').textContent,esd?/ESD laminate top/:/laminate top/);
+      assert.match(b.el('cet-selected-description').textContent,color==='WHT'?/White/:/Black/);
+      const edit=qp(b.el('cet-edit-link').href);assert.equal(edit.get('tabletop'),type);assert.equal(edit.get('material'),color);
+    }
+    const c=setup('quote-basket/index.html','',a.saved());c.run('assets/js/quote-basket-page.js');await tick();
+    assert.equal(c.el('basket-items').children.length,4);
+    assert.match(c.el('basket-items').children[3].children[1].textContent,new RegExp('CET-LT-'+color+'.*-1-2'+(esd?'-3':'')));
+    a.select('cet-type','ST');assert.equal(a.el('cet-material-field').hidden,false);
+  }
+});
+test('CAD preview includes the isolated supplied caster, laminate and lower shelf mesh assets',()=>{
+  const glb=fs.readFileSync(path.join(__dirname,'../assets/models/cet-preview-components.glb'));
+  assert.equal(glb.toString('ascii',0,4),'glTF');
+  assert.equal(glb.readUInt32LE(4),2);
+  assert.equal(glb.readUInt32LE(8),glb.length);
+  const model=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
+  assert.deepEqual(model.nodes.map(n=>n.name),['BrakedCaster','LaminateTop','ShelfPan','ShelfRail']);
+  assert.equal(model.meshes.length,4);
+  assert.ok(model.meshes.every(m=>m.primitives.every(p=>model.accessors[p.attributes.POSITION].count>0)));
+  const viewer=read('tables/cet-3d.js');
+  assert.match(viewer,/GLTFLoader/);
+  assert.match(viewer,/cet-accessories'\]\.forEach/);
+  assert.match(viewer,/W\/72,D\/30/);
+  assert.match(viewer,/shelf=\['SHELF','BOTH'\]/);
+  assert.match(viewer,/shelfW\/64,shelfD\/26/);
+  assert.match(viewer,/shelfY=bottom\+12/);
+  assert.match(viewer,/components\.shelfRail/);
+  assert.doesNotMatch(read('tables/index.html'),/Lower shelf is included in your quote request but not shown/);
+  // Validate exported CAD dimensions and origins from the actual transformed vertex coordinates.
+  const binary=28+glb.readUInt32LE(12);
+  const expected={ShelfPan:[64,2.0978,26],ShelfRail:[63.9044,2,2]};
+  for(const node of model.nodes.filter(n=>n.name in expected)){
+    const matrix=node.matrix, lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(const primitive of model.meshes[node.mesh].primitives){
+      const acc=model.accessors[primitive.attributes.POSITION], view=model.bufferViews[acc.bufferView];
+      assert.equal(acc.componentType,5126);
+      for(let i=0;i<acc.count;i++){
+        const offset=binary+(view.byteOffset||0)+(acc.byteOffset||0)+i*(view.byteStride||12);
+        const pos=[0,4,8].map(o=>glb.readFloatLE(offset+o));
+        for(let a=0;a<3;a++){
+          const x=(matrix[a]*pos[0]+matrix[a+4]*pos[1]+matrix[a+8]*pos[2]+matrix[a+12])/.0254;
+          lo[a]=Math.min(lo[a],x);hi[a]=Math.max(hi[a],x);
+        }
+      }
+    }
+    expected[node.name].forEach((size,a)=>assert.ok(Math.abs(hi[a]-lo[a]-size)<.002,node.name+' dimensions'));
+    assert.ok(Math.abs(hi[1]-(node.name==='ShelfPan'?0:-.0478))<.002);
+  }
 });
