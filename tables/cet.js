@@ -84,7 +84,6 @@
     el('cet-quote-link').setAttribute('aria-disabled',String(invalid));
     el('cet-quote-link').classList.toggle('is-disabled',invalid);
     el('cet-quote-link').tabIndex=invalid?-1:0;
-    el('cet-accessory-preview-note').hidden=!['SHELF','BOTH'].includes(s.accessories);
     el('cet-caster-preview-note').hidden=!window.EISQuoteBasket.hasCasters(s.accessories);
   }
   el('cet-quote-link').addEventListener('click',e=>{if(!selected().quantity){e.preventDefault();el('cet-quantity').focus();}});

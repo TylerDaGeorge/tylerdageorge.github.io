@@ -1,5 +1,5 @@
 // Parametric web representation based on measured CET_Assembly.glb components.
-// Braked caster and laminate worksurface meshes extracted from CAD 000031 and 000025.
+// Braked caster, laminate worksurface, and lower shelf meshes extracted from CAD 000031, 000025, and 000038.
 // SolidWorks remains the manufacturing source of truth.
 (async()=>{
  const host=document.getElementById('cet-3d');if(!host)return;
@@ -22,14 +22,15 @@
    .then(({GLTFLoader})=>new GLTFLoader().loadAsync('/assets/models/cet-preview-components.glb'))
    .then(gltf=>{
     const caster=gltf.scene.getObjectByName('BrakedCaster'),top=gltf.scene.getObjectByName('LaminateTop');
-    if(!caster||!top)throw Error('Missing CAD preview components');
+    const shelfPan=gltf.scene.getObjectByName('ShelfPan'),shelfRail=gltf.scene.getObjectByName('ShelfRail');
+    if(!caster||!top||!shelfPan||!shelfRail)throw Error('Missing CAD preview components');
     blackTopMaterial=top.material.clone();blackTopMaterial.color.setHex(0x202225);
-    components={caster,top};
+    components={caster,top,shelfPan,shelfRail};
    }).catch(err=>console.warn('CET CAD components unavailable:',err))
    .finally(()=>{componentsLoading=false;build()});
- const cadPart=(source,x,y,z,sx=1,sz=1,rotation=0,black=false)=>{
+ const cadPart=(source,x,y,z,sx=1,sz=1,rotation=0,materialOverride=null)=>{
    const group=new THREE.Group(),mesh=source.clone(true);
-   if(black)mesh.material=blackTopMaterial;
+   if(materialOverride)mesh.material=materialOverride;
    group.add(mesh);group.scale.set(inchesPerMeter*sx,inchesPerMeter,inchesPerMeter*sz);
    group.position.set(x,y,z);group.rotation.y=rotation;group.userData.cadPart=true;
    assembly.add(group);
@@ -80,8 +81,9 @@
   const W=+document.getElementById('cet-width').value,D=+document.getElementById('cet-depth').value,H=+document.getElementById('cet-height').value;
   const surface=document.getElementById('cet-type').value,LT=surface.includes('LT-'),PT=surface==='PT';
   const black=LT&&surface.endsWith('-BLK'),SSTL=!LT&&document.getElementById('cet-material').value==='SSTL';
-  const casters=['CASTERS','BOTH'].includes(document.getElementById('cet-accessories').value);
-  if((LT||casters)&&!components){
+  const accessories=document.getElementById('cet-accessories').value;
+  const casters=['CASTERS','BOTH'].includes(accessories),shelf=['SHELF','BOTH'].includes(accessories);
+  if((LT||casters||shelf)&&!components){
    renderer.domElement.hidden=true;dimensions.visible=false;status.hidden=false;
    status.textContent=componentsLoading?'Loading selected 3D model…':'Selected 3D model unavailable. You can still configure your table and request a quote.';
    return;
@@ -90,7 +92,7 @@
   steel.color.setHex(SSTL?0xd4dbe0:0xc6cdd2);
   const top=0,bottom=-H,inset=LT?1:0,lx=W/2-3.048-inset,lz=D/2-3-inset;
   // The laminate CAD top is 72 × 30 × 1.25 in. Stretch only the horizontal axes.
-  if(LT)cadPart(components.top,0,0,0,W/72,D/30,0,black);
+  if(LT)cadPart(components.top,0,0,0,W/72,D/30,0,black?blackTopMaterial:null);
   else{
    add(W,.12,D,0,top-.06,0);
    for(const sign of [-1,1]){add(W,1.9,.12,0,-1.01,sign*(D/2-.06));add(.12,1.9,D,sign*(W/2-.06),-1.01,0)}
@@ -111,6 +113,14 @@
     add(2,1.6,2,x,bottom+1.6,z,dark);
     cylinders(x,z,bottom+.6);
    }
+  }
+  if(shelf){
+   // CAD 000038: 64 × 26 pan, 2.098-inch folded flanges, two 2 × 2 rails.
+   // Fit the pan and rails between the legs; laminate legs are inset an extra inch.
+   // Hold the shelf top 12 inches above the finished floor for both foot types and heights.
+   const shelfW=Math.max(.1,W-8-2*inset),shelfD=Math.max(.1,D-4-2*inset),shelfY=bottom+12;
+   cadPart(components.shelfPan,0,shelfY,0,shelfW/64,shelfD/26,0,steel);
+   for(const z of [-lz,lz])cadPart(components.shelfRail,0,shelfY,z,Math.max(.1,shelfW-.0956)/63.9044,1,z>0?Math.PI:0,steel);
   }
   if(!LT){
    const count=Math.max(0,Math.floor((W-12)/12));

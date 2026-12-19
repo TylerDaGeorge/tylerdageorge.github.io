@@ -190,17 +190,42 @@ test('laminate and ESD colors use canonical SKU suffixes and survive quote resto
     a.select('cet-type','ST');assert.equal(a.el('cet-material-field').hidden,false);
   }
 });
-test('CAD preview includes the isolated supplied caster and laminate mesh assets',()=>{
+test('CAD preview includes the isolated supplied caster, laminate and lower shelf mesh assets',()=>{
   const glb=fs.readFileSync(path.join(__dirname,'../assets/models/cet-preview-components.glb'));
   assert.equal(glb.toString('ascii',0,4),'glTF');
   assert.equal(glb.readUInt32LE(4),2);
   assert.equal(glb.readUInt32LE(8),glb.length);
   const model=JSON.parse(glb.toString('utf8',20,20+glb.readUInt32LE(12)));
-  assert.deepEqual(model.nodes.map(n=>n.name),['BrakedCaster','LaminateTop']);
-  assert.equal(model.meshes.length,2);
+  assert.deepEqual(model.nodes.map(n=>n.name),['BrakedCaster','LaminateTop','ShelfPan','ShelfRail']);
+  assert.equal(model.meshes.length,4);
   assert.ok(model.meshes.every(m=>m.primitives.every(p=>model.accessors[p.attributes.POSITION].count>0)));
   const viewer=read('tables/cet-3d.js');
   assert.match(viewer,/GLTFLoader/);
   assert.match(viewer,/cet-accessories'\]\.forEach/);
   assert.match(viewer,/W\/72,D\/30/);
+  assert.match(viewer,/shelf=\['SHELF','BOTH'\]/);
+  assert.match(viewer,/shelfW\/64,shelfD\/26/);
+  assert.match(viewer,/shelfY=bottom\+12/);
+  assert.match(viewer,/components\.shelfRail/);
+  assert.doesNotMatch(read('tables/index.html'),/Lower shelf is included in your quote request but not shown/);
+  // Validate exported CAD dimensions and origins from the actual transformed vertex coordinates.
+  const binary=28+glb.readUInt32LE(12);
+  const expected={ShelfPan:[64,2.0978,26],ShelfRail:[63.9044,2,2]};
+  for(const node of model.nodes.filter(n=>n.name in expected)){
+    const matrix=node.matrix, lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+    for(const primitive of model.meshes[node.mesh].primitives){
+      const acc=model.accessors[primitive.attributes.POSITION], view=model.bufferViews[acc.bufferView];
+      assert.equal(acc.componentType,5126);
+      for(let i=0;i<acc.count;i++){
+        const offset=binary+(view.byteOffset||0)+(acc.byteOffset||0)+i*(view.byteStride||12);
+        const pos=[0,4,8].map(o=>glb.readFloatLE(offset+o));
+        for(let a=0;a<3;a++){
+          const x=(matrix[a]*pos[0]+matrix[a+4]*pos[1]+matrix[a+8]*pos[2]+matrix[a+12])/.0254;
+          lo[a]=Math.min(lo[a],x);hi[a]=Math.max(hi[a],x);
+        }
+      }
+    }
+    expected[node.name].forEach((size,a)=>assert.ok(Math.abs(hi[a]-lo[a]-size)<.002,node.name+' dimensions'));
+    assert.ok(Math.abs(hi[1]-(node.name==='ShelfPan'?0:-.0478))<.002);
+  }
 });
