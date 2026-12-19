@@ -229,3 +229,32 @@ test('CAD preview includes the isolated supplied caster, laminate and lower shel
     assert.ok(Math.abs(hi[1]-(node.name==='ShelfPan'?0:-.0478))<.002);
   }
 });
+
+
+test('search product snippet has a real visible price matching the default CET catalog SKU',async()=>{
+  const a=setup('tables/index.html');
+  const schema=JSON.parse(a.html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const sku='CET-ST-SST-48Wx24Dx30H',price=catalog.prices[sku][0],currency=catalog.currency;
+  assert.equal(schema['@type'],'Product');
+  assert.equal(schema.sku,sku);
+  assert.equal(schema.offers['@type'],'Offer');
+  assert.equal(schema.offers.price,price);
+  assert.equal(schema.offers.priceCurrency,currency);
+  assert.equal(schema.offers.url,'https://edenindustrialsystems.com/tables/');
+  assert.equal(schema.review,undefined);assert.equal(schema.aggregateRating,undefined);
+  assert.equal(schema.offers.availability,undefined);
+  assert.equal(a.el('cet-type').value,'ST');assert.equal(a.el('cet-material').value,'SST');
+  assert.equal(a.el('cet-width').value,'48');assert.equal(a.el('cet-depth').value,'24');assert.equal(a.el('cet-height').value,'30');
+  assert.equal(a.el('cet-accessories').value,'NONE');assert.equal(a.el('cet-quantity').value,'1');
+  const formatted=new Intl.NumberFormat('en-US',{style:'currency',currency,maximumFractionDigits:0}).format(price);
+  assert.equal(a.html.match(/<p id="cet-price-value"[^>]*>([^<]+)<\/p>/)[1],formatted);
+  assert.ok(a.html.includes('Estimated equipment subtotal: '+formatted));
+  a.run('tables/cet.js');await tick();
+  assert.equal(a.el('cet-price-value').textContent,formatted);
+});
+test('quote-only CSC page does not supply an invalid Product snippet or invented offer',()=>{
+  const html=read('products/csc/index.html');
+  const schema=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(schema['@type'],'WebPage');
+  assert.equal(schema.offers,undefined);assert.equal(schema.review,undefined);assert.equal(schema.aggregateRating,undefined);
+});
