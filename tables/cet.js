@@ -14,15 +14,13 @@
   function selected() {
     const raw = el('cet-quantity').value;
     const quantity = validQuantity(raw) ? Number(raw) : null;
-    const s = {type:el('cet-type').value,material:el('cet-material').value,width:el('cet-width').value,depth:el('cet-depth').value,height:el('cet-height').value,accessories:el('cet-accessories').value,quantity};
+    const surface=el('cet-type').value,laminate=surface.includes('LT-');
+    const s = {type:laminate?surface.slice(0,-4):surface,material:laminate?surface.slice(-3):el('cet-material').value,width:el('cet-width').value,depth:el('cet-depth').value,height:el('cet-height').value,accessories:el('cet-accessories').value,quantity};
     s.sku = window.EISQuoteBasket.cetSku(s,s.accessories);
     return s;
   }
   function unitPrice(s) {
-    if(!s.quantity || !catalog || s.type!=='ST' || s.material!=='SST' || s.accessories!=='NONE' || s.quantity>5) return null;
-    const tier = catalog.prices?.[s.sku];
-    const value = Array.isArray(tier) ? tier[s.quantity-1] : null;
-    return Number.isFinite(value) && value>=0 ? value : null;
+    return window.EISQuoteBasket.cetUnitPrice(catalog,s,s.quantity,s.accessories);
   }
   function quoteUrl(s, custom=false) {
     const q = new URLSearchParams({product:'cet',sku:s.sku,tabletop:s.type,material:s.material,width:s.width,depth:s.depth,height:s.height,accessories:s.accessories});
@@ -41,11 +39,10 @@
     node.value=valueString;
   }
   function restore() {
-    for(const name of ['type','material']){
-      const id=name==='type'?'cet-type':'cet-material';
-      const value=params.get(name==='type'?'tabletop':name);
-      if(value && [...el(id).options].some(x=>x.value===value))el(id).value=value;
-    }
+    const type=params.get('tabletop'),material=params.get('material');
+    const surface=window.EISQuoteBasket.isLaminate(type)?type+'-'+material:type;
+    if(surface&&[...el('cet-type').options].some(x=>x.value===surface))el('cet-type').value=surface;
+    if(material&&[...el('cet-material').options].some(x=>x.value===material))el('cet-material').value=material;
     for(const name of ['width','depth','height']) {
       const value=params.get(name);
       if(value && /^\d{1,4}$/.test(value)) choose('cet-'+name,value);
@@ -61,6 +58,9 @@
     el('cet-quantity').setAttribute('aria-invalid',String(invalid));
   };
   function render(){
+    const laminate=el('cet-type').value.includes('LT-');
+    el('cet-material-field').hidden=laminate;
+    el('cet-material').disabled=laminate;
     const s=selected(),invalid=s.quantity===null;
     showError(invalid);
     el('cet-sku').textContent=s.sku;
@@ -70,7 +70,7 @@
     const label=el('cet-price-label'),amount=el('cet-price-value'),total=el('cet-order-total'),bulk=Boolean(s.quantity&&s.quantity>5);
     label.textContent='Price per table';
     if(invalid) {amount.textContent='Enter a valid quantity';total.textContent='Correct quantity to continue.';}
-    else if(s.type==='PT'||s.material==='SSTL'||s.accessories!=='NONE'||bulk){
+    else if(s.type!=='ST'||s.material==='SSTL'||['SHELF','BOTH'].includes(s.accessories)||bulk){
       amount.textContent='Confirmed with quote';
       total.textContent=bulk?'Orders above five tables are quoted individually.':'Equipment subtotal confirmed with quote.';
     } else if(price!==null) {
@@ -80,11 +80,12 @@
       amount.textContent=!catalog&&!priceError?'Loading current prices…':'Confirmed with quote';
       total.textContent='Equipment subtotal confirmed with quote.';
     }
-    el('cet-price-note').textContent='Includes the configured table, attachment hardware and packaging supplies. Shipping and freight are additional.';
+    el('cet-price-note').textContent='Includes the configured table, attachment hardware and packaging supplies. Shipping and freight are additional.'+(window.EISQuoteBasket.hasCasters(s.accessories)?' Braked casters add '+currency(window.EISQuoteBasket.casterSurcharge)+' per table.':'');
     el('cet-quote-link').setAttribute('aria-disabled',String(invalid));
     el('cet-quote-link').classList.toggle('is-disabled',invalid);
     el('cet-quote-link').tabIndex=invalid?-1:0;
-    el('cet-accessory-preview-note').hidden=s.accessories==='NONE';
+    el('cet-accessory-preview-note').hidden=!['SHELF','BOTH'].includes(s.accessories);
+    el('cet-caster-preview-note').hidden=!window.EISQuoteBasket.hasCasters(s.accessories);
   }
   el('cet-quote-link').addEventListener('click',e=>{if(!selected().quantity){e.preventDefault();el('cet-quantity').focus();}});
   for(const id of controlIds){const node=el(id);node.addEventListener('change',render);node.addEventListener('input',render);}
@@ -138,8 +139,8 @@
     const sheet=document.createElement('section');sheet.className='cet-print-sheet';
     const rows=[
       ['Configuration SKU',s.sku],
-      ['Top style',s.type==='ST'?'Solid':'Perforated (engineering review)'],
-      ['Material',s.material==='SST'?'304 stainless steel':'316L stainless steel (review)'],
+      ['Top style',window.EISQuoteBasket.cetTopLabel(s.type)],
+      [window.EISQuoteBasket.isLaminate(s.type)?'Top color':'Material',window.EISQuoteBasket.cetMaterialLabel(s.material)],
       ['Dimensions',s.width+' W × '+s.depth+' D × '+s.height+' H in.'],
       ['Quantity',String(s.quantity)],
       ['Options',window.EISQuoteBasket.accessoryLabel(s.accessories)],

@@ -27,11 +27,13 @@ function normalizeItem(item){
  if(!opts||typeof opts!=='object'||Array.isArray(opts))throw Error('Missing product options.');
  if(!isInt(item.quantity,1,999))throw Error('Quantity must be 1–999.');
  if(typeof item.notes!=='string'||item.notes.length>500)throw Error('Item notes must be 500 characters or fewer.');
- let fields,sku;
+ let fields,sku,esd=false;
  if(family==='cet'){
   fields=['type','material','width','depth','height'];
-  if(!['ST','PT'].includes(opts.type)||!['SST','SSTL'].includes(opts.material)||!digits(opts.width)||!digits(opts.depth)||!digits(opts.height))throw Error('Invalid CET options.');
-  sku=`CET-${opts.type}-${opts.material}-${opts.width}Wx${opts.depth}Dx${opts.height}H`;
+  const laminate=['LT','ESD-LT'].includes(opts.type);
+  esd=opts.type==='ESD-LT';
+  if(!(laminate?['WHT','BLK'].includes(opts.material):['ST','PT'].includes(opts.type)&&['SST','SSTL'].includes(opts.material))||!digits(opts.width)||!digits(opts.depth)||!digits(opts.height))throw Error('Invalid CET options.');
+  sku=`CET-${laminate?'LT':opts.type}-${opts.material}-${opts.width}Wx${opts.depth}Dx${opts.height}H`;
  }else{
   fields=['width','depth','height','airflow','material','door','shelf','gauge'];
   if(!digits(opts.width)||!digits(opts.depth)||!digits(opts.height)||opts.airflow!=='RECIRC'||!['PAINTED','304','316L'].includes(opts.material)||!['RH','LH'].includes(opts.door)||!boolString(opts.shelf)||!['NONE','MINIHELIC','MAGNEHELIC'].includes(opts.gauge))throw Error('Invalid CSC options.');
@@ -40,7 +42,8 @@ function normalizeItem(item){
  if(Object.keys(opts).some(x=>!fields.includes(x))||fields.some(x=>typeof opts[x]!=='string'))throw Error('Unexpected product options.');
  const notes=item.notes.trim();
  const suffix=family==='cet'?(CET_OPTION_SUFFIXES.get(notes.split(/\r?\n/,1)[0])||''):'';
- const configuredSku=sku+suffix;
+ const configuredSku=sku+suffix+(esd?'-3':'');
+ if(esd)sku+='-3';
  if(item.sku!==sku && item.sku!==configuredSku)throw Error('SKU does not match product configuration.');
  if(item.configuredSku!==undefined && (family!=='cet'||item.configuredSku!==configuredSku))throw Error('SKU does not match product configuration.');
  const options=Object.fromEntries(fields.map(k=>[k,opts[k]]));

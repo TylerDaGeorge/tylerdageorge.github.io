@@ -4,7 +4,7 @@ Last edited: December 2026 · Current website product baseline
 ## Product identification
 - Product family: Clean Environment Table (CET).
 - Standard offer: solid top (ST), Type 304 stainless (SST), brushed #4 finish.
-- SKU format: `CET-ST-SST-[W]Wx[D]Dx[H]H`, where dimensions are inches. Add `-1` for braked casters, `-2` for lower shelf, or `-1-2` for both. No suffix for included levelers without a shelf.
+- SKU format: `CET-ST-SST-[W]Wx[D]Dx[H]H`, where dimensions are inches. Add `-1` for braked casters, `-2` for lower shelf, or `-1-2` for both. No suffix for included levelers without a shelf. Laminate tops use CET-LT-WHT (white) or CET-LT-BLK (black); ESD laminate adds -3 after other option suffixes (e.g. CET-LT-BLK-72Wx30Dx30H-1-3).
 - Configurator starting configuration: **48 W × 24 D × 30 H** (`CET-ST-SST-48Wx24Dx30H`).
 - Other reference configuration: **72 W × 30 D × 30 H** (`CET-ST-SST-72Wx30Dx30H`).
 
@@ -34,8 +34,13 @@ Online reference naming: family 100 followed by two-digit width, depth and heigh
 - 316L (SSTL): quotation and engineering review only.
 - All selectable dimensions follow the same made-to-order quote path. Catalog-priced solid 304 configurations use the existing prices regardless of drawing availability.
 - Estimated lead time: ~7 days (Confirmed with quote). No stock or quick-ship claims.
-- Optional lower shelf, braked casters instead of levelers, or both. Accessories require quotation; no additional prices are assumed. The preview shows the base table. The configured SKU carries the accessory suffix in the configurator, basket, PDF summary and direct quote. RFQ submission retains a compatible base SKU and generated accessory note, plus the configured SKU. Updated RFQ Worker code validates and stores the suffixed SKU; deploy that worker revision to enable suffixed admin RFQ and formal quote lines.
+- Optional lower shelf, braked casters instead of levelers, or both. Braked casters add $187 per table at every size. For catalog-priced solid 304 tables, add this flat surcharge to the applicable quantity tier. Lower shelf, laminate, ESD laminate, and other quote-only configurations have no published base or shelf price. The 3D preview displays casters and white/black laminate from the provided CAD references; shelf is not shown. The configured SKU carries the accessory suffix in the configurator, basket, PDF summary and direct quote. RFQ submission retains a compatible base SKU and generated accessory note, plus the configured SKU. Updated RFQ Worker code validates and stores the suffixed SKU; deploy that worker revision to enable suffixed admin RFQ and formal quote lines.
 - Direct purchase and test checkout are intentionally not on the Phase 2 customer page; purchasing is handled via formal quotation.
+
+## CAD preview assets
+- Source GLBs received December 19: 000031 (72 × 30 × 30 solid stainless with casters) and 000025 (72 × 30 nominal laminate top).
+- The lightweight public component GLB at `/assets/models/cet-preview-components.glb` contains the caster mesh (part 000035, nominal 5-inch mounted height) and laminate slab (part 000027, 72 × 30 × 1.25 inches). The preview uses fixed-size caster geometry, scales only the slab width/depth, and adjusts leg length to maintain the configured finished height. The supplied laminate assembly measures about 31.2 inches tall; the public view normalizes overall height to the selected value and is illustrative, not a manufacturing drawing. Black is a recolored white reference; ESD variants use the same visual geometry without claiming validated ESD performance.
+- Laminate/ESD SKU validation requires the updated RFQ Worker to be deployed before publishing the website change.
 
 ## Pending validation / unreleased claims
 - Load capacity and deflection have not been validated for public claims.

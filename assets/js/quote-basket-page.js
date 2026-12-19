@@ -29,18 +29,15 @@
     const o = item.options;
     if (item.productFamily === 'cet') {
       return o.width + ' W × ' + o.depth + ' D × ' + o.height + ' H in. · ' +
-        (o.type === 'ST' ? 'solid top' : 'perforated top') + ' · ' + (o.material === 'SST' ? 'Type 304 stainless' : '316L stainless') + ' · ' + basket.accessoryLabel(item.accessories);
+        basket.cetTopLabel(o.type) + ' · ' + basket.cetMaterialLabel(o.material) + ' · ' + basket.accessoryLabel(item.accessories);
     }
     return o.width + ' W × ' + o.depth + ' D × ' + o.height + ' H in. · ' +
       o.material + ' · ' + o.door + ' door · shelf ' + o.shelf + ' · ' + o.gauge;
   }
   function linePrice(item) {
-    const o=item.options;
-    if (!catalog || item.productFamily !== 'cet' || o.type !== 'ST' || o.material !== 'SST' ||
-        item.accessories !== 'NONE' || item.quantity > 5) return null;
-    const tiers = catalog.prices && catalog.prices[item.sku];
-    const unit = Array.isArray(tiers) ? tiers[item.quantity - 1] : null;
-    return Number.isFinite(unit) && unit >= 0 ? { unit: unit, total: unit * item.quantity } : null;
+    if(item.productFamily!=='cet')return null;
+    const unit=basket.cetUnitPrice(catalog,item.options,item.quantity,item.accessories);
+    return unit===null?null:{unit,total:unit*item.quantity};
   }
   function editUrl(item) {
     const q = new URLSearchParams({ basket_edit: item.clientLineId, quantity: String(item.quantity) });
@@ -108,7 +105,7 @@
       if (pricing) {subtotal += pricing.total;card.append(node('p','basket-item-price',money(pricing.unit)+' per table · equipment subtotal '+money(pricing.total)));}
       else {
         pricedAll = false;
-        card.append(node('p','basket-review-price','Pricing confirmed with formal quotation.'));
+        card.append(node('p','basket-review-price','Pricing confirmed with formal quotation.'+(item.productFamily==='cet'&&basket.hasCasters(item.accessories)?' Braked casters add '+money(basket.casterSurcharge)+' per table.':'')));
       }
       const controls = node('div','basket-item-controls');
       const qtyGroup = node('div','basket-quantity-group');

@@ -8,7 +8,7 @@
   const description=document.getElementById('cet-selected-description'), estimate=document.getElementById('cet-selected-pricing');
   const editLink=document.getElementById('cet-edit-link'), cetNotes=document.getElementById('cet-application');
   const application=document.getElementById('application');
-  let initialSku='',initialOptions='';
+  let initialSku='',initialOptions='',catalog=null;
   const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
   const groups=[...document.querySelectorAll('[data-eis-product-section]')];
   const onlyDigits=x=>/^\d{1,4}$/.test(x||'');
@@ -33,14 +33,14 @@
     const W=q.get('width'),D=q.get('depth'),H=q.get('height');
     // The selected options, not the incoming (possibly legacy) SKU, are authoritative.
     sku.value=window.EISQuoteBasket.cetSku({type:q.get('tabletop')||'ST',material:q.get('material')||'SST',width:W,depth:D,height:H},accessories());
-    const material=q.get('material')==='SSTL'?'316L stainless':'304 stainless';
-    const type=q.get('tabletop')==='PT'?'perforated top':'solid top';
+    const material=window.EISQuoteBasket.cetMaterialLabel(q.get('material')||'SST');
+    const type=window.EISQuoteBasket.cetTopLabel(q.get('tabletop')||'ST');
     const units=qty.value && /^\d+$/.test(qty.value)?qty.value:'not entered';
     description.textContent=`${W} W × ${D} D × ${H} H in. · ${type} · ${material} · quantity ${units} · ${window.EISQuoteBasket.accessoryLabel(accessories())}`;
-    const originalQty=q.get('quantity'),total=Number(q.get('estimated_total'));
-    estimate.textContent=accessories()==='NONE' && originalQty===qty.value && originalQty && Number.isFinite(total) && total>=0 && q.has('estimated_total') ?
-      `Equipment estimate from configurator: ${money(total)}. Freight and tax additional; formal quote to follow.` :
-      'Equipment pricing and delivery are confirmed with the formal quotation.';
+    const price=window.EISQuoteBasket.cetUnitPrice(catalog,{type:q.get('tabletop')||'ST',material:q.get('material')||'SST',width:W,depth:D,height:H},Number(qty.value),accessories());
+    estimate.textContent=price!==null?
+      `Equipment estimate: ${money(price*Number(qty.value))}. Freight and tax additional; formal quote to follow.`:
+      'Equipment pricing and delivery are confirmed with the formal quotation.'+(window.EISQuoteBasket.hasCasters(accessories())?' Braked casters add '+money(window.EISQuoteBasket.casterSurcharge)+' per table.':'');
     options.value=[['top style',q.get('tabletop')],['material',q.get('material')],['width',W],['depth',D],['height',H],['options',window.EISQuoteBasket.accessoryLabel(accessories())],['quantity',qty.value]].map(([k,v])=>k+': '+(v||'')).join(' | ');
   }
   if(q.get('product')==='cet') {
@@ -65,4 +65,6 @@
   });
   qty.addEventListener('input',()=>qty.setCustomValidity(''));
   showGroup(product.value);
+  if(configured())fetch('/tables/cet-prices.json').then(r=>{if(!r.ok)throw Error('Catalog unavailable');return r.json();})
+    .then(data=>{catalog=data;updateSummary();}).catch(()=>{catalog=null;updateSummary();});
 })();
