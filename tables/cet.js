@@ -70,7 +70,7 @@
     const label=el('cet-price-label'),amount=el('cet-price-value'),total=el('cet-order-total'),bulk=Boolean(s.quantity&&s.quantity>5);
     label.textContent='Price per table';
     if(invalid) {amount.textContent='Enter a valid quantity';total.textContent='Correct quantity to continue.';}
-    else if(s.type!=='ST'||s.material==='SSTL'||['SHELF','BOTH'].includes(s.accessories)||bulk){
+    else if(s.type!=='ST'||s.material!=='SST'||bulk){
       amount.textContent='Confirmed with quote';
       total.textContent=bulk?'Orders above five tables are quoted individually.':'Equipment subtotal confirmed with quote.';
     } else if(price!==null) {
@@ -80,11 +80,12 @@
       amount.textContent=!catalog&&!priceError?'Loading current prices…':'Confirmed with quote';
       total.textContent='Equipment subtotal confirmed with quote.';
     }
-    el('cet-price-note').textContent='Includes the configured table, attachment hardware and packaging supplies. Shipping and freight are additional.'+(window.EISQuoteBasket.hasCasters(s.accessories)?' Braked casters add '+currency(window.EISQuoteBasket.casterSurcharge)+' per table.':'');
+    el('cet-price-note').textContent='Includes the configured table, attachment hardware and packaging supplies. Shipping and freight are additional.';
     el('cet-quote-link').setAttribute('aria-disabled',String(invalid));
     el('cet-quote-link').classList.toggle('is-disabled',invalid);
     el('cet-quote-link').tabIndex=invalid?-1:0;
     el('cet-caster-preview-note').hidden=!window.EISQuoteBasket.hasCasters(s.accessories);
+    el('cet-shelf-preview-note').hidden=!['SHELF','BOTH'].includes(s.accessories);
   }
   el('cet-quote-link').addEventListener('click',e=>{if(!selected().quantity){e.preventDefault();el('cet-quantity').focus();}});
   for(const id of controlIds){const node=el(id);node.addEventListener('change',render);node.addEventListener('input',render);}
