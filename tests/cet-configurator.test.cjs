@@ -68,7 +68,6 @@ test('all priced dimensions and options display exact configured-SKU prices',asy
     assert.equal(q.get('unit_price'),String(price));
     assert.equal(q.get('estimated_total'),String(price));
     assert.match(a.el('cet-price-value').textContent,/^\$/);
-    assert.equal(a.el('cet-shelf-preview-note').hidden,!['SHELF','BOTH'].includes(opt));
     assert.equal(q.get('sku'),expected);assert.equal(a.el('cet-sku').textContent,expected);
     a.click('cet-add-to-basket');
   }
@@ -278,7 +277,16 @@ test('all pricing pages load release-versioned calculation scripts and catalog',
   const version='20261221';
   for(const [page,script] of [['tables/index.html','tables/cet.js'],['quote-basket/index.html','assets/js/quote-basket-page.js'],['request-a-quote/index.html','assets/js/quote-phase2.js']]){
     assert.ok(read(page).includes('src="/assets/js/quote-basket.js?v='+version+'"'));
-    assert.ok(read(page).includes('src="/'+script+'?v='+version+'"'));
+    const scriptVersion=script==='tables/cet.js'?version+'a':version;
+    assert.ok(read(page).includes('src="/'+script+'?v='+scriptVersion+'"'));
     assert.ok(read(script).includes("fetch('/tables/cet-prices.json?v="+version+"'"));
   }
+});
+
+test('CET preview stays illustrative and the signed drawing approval process is clear',()=>{
+  const html=read('tables/index.html');
+  assert.match(html,/Illustrative 3D preview/);
+  assert.doesNotMatch(html,/cet-shelf-preview-note|lower shelf preview shows an earlier construction/);
+  assert.doesNotMatch(read('tables/cet.js'),/cet-shelf-preview-note/);
+  assert.match(html,/Manufacturing begins after the signed approval drawing is returned/);
 });
