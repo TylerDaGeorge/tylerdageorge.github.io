@@ -272,3 +272,13 @@ test('quote-only CSC page does not supply an invalid Product snippet or invented
   assert.equal(schema['@type'],'WebPage');
   assert.equal(schema.offers,undefined);assert.equal(schema.review,undefined);assert.equal(schema.aggregateRating,undefined);
 });
+
+// A release must not mix the previous surcharge implementation with the new catalog.
+test('all pricing pages load release-versioned calculation scripts and catalog',()=>{
+  const version='20261221';
+  for(const [page,script] of [['tables/index.html','tables/cet.js'],['quote-basket/index.html','assets/js/quote-basket-page.js'],['request-a-quote/index.html','assets/js/quote-phase2.js']]){
+    assert.ok(read(page).includes('src="/assets/js/quote-basket.js?v='+version+'"'));
+    assert.ok(read(page).includes('src="/'+script+'?v='+version+'"'));
+    assert.ok(read(script).includes("fetch('/tables/cet-prices.json?v="+version+"'"));
+  }
+});
