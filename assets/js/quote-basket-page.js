@@ -51,7 +51,7 @@
     return '/products/csc/?' + q.toString() + '#csc-configure-title';
   }
   function asText(items) {
-    const lines = ['Eden Industrial Systems — Quote basket details',''];
+    const lines = ['Eden Industrial Systems — Quote details',''];
     items.forEach((item,index) => {
       lines.push((index+1)+'. '+label(item));
       lines.push('SKU: '+item.sku);
@@ -66,18 +66,18 @@
   }
   function render() {
     if (!basket) {
-      status.textContent = 'Quote basket is unavailable. You can still request a quote from an individual product page.';
+      status.textContent = 'Your quote is unavailable. You can still request a quote from an individual product page.';
       return;
     }
     let items;
     try { items = basket.getItems(); }
     catch(error) {
       list.replaceChildren();
-      status.textContent = error.message || 'Saved quote basket could not be read.';
+      status.textContent = error.message || 'Saved quote could not be read.';
       empty.hidden = true;
       overview.hidden = true;
       clearButton.hidden = false;
-      clearButton.textContent = 'Reset unreadable basket';
+      clearButton.textContent = 'Reset unreadable quote';
       return;
     }
     latestItems = items;
@@ -88,7 +88,7 @@
     overview.hidden = isEmpty;
     if(submitOnline) submitOnline.hidden = isEmpty || !Boolean(window.EIS_RFQ_CONFIG && window.EIS_RFQ_CONFIG.enabled);
     clearButton.hidden = isEmpty;
-    clearButton.textContent = 'Clear basket';
+    clearButton.textContent = 'Clear Quote';
     count.textContent = String(items.length);
     if (isEmpty) return;
     let pricedAll = true, subtotal = 0;
@@ -145,7 +145,7 @@
   }
   copyButton.addEventListener('click',async()=>{
     if (!latestItems.length) return;
-    try {await navigator.clipboard.writeText(asText(latestItems));status.textContent='Basket details copied. Paste them into an email to sales@edenindustrialsystems.com.';}
+    try {await navigator.clipboard.writeText(asText(latestItems));status.textContent='Quote details copied. Paste them into an email to sales@edenindustrialsystems.com.';}
     catch(error){status.textContent='Copy unavailable in this browser. Use the Email Eden option or contact sales@edenindustrialsystems.com.';}
   });
   emailButton.addEventListener('click',()=>{
@@ -153,16 +153,16 @@
     const url = 'mailto:sales@edenindustrialsystems.com?subject='+
       encodeURIComponent('EIS — Multi-item quotation inquiry')+'&body='+encodeURIComponent(asText(latestItems));
     if (url.length > 6000) {
-      status.textContent='This basket is too long for a mail link. Use Copy Basket Details and paste them into an email to sales@edenindustrialsystems.com.';
+      status.textContent='This quote is too long for a mail link. Use Copy Quote Details and paste them into an email to sales@edenindustrialsystems.com.';
       return;
     }
     status.textContent='Your email app will open. The request is not sent until you send the email.';
     window.location.href=url;
   });
   clearButton.addEventListener('click',()=>{
-    if (!window.confirm('Remove all items from this quote basket? This cannot be undone.')) return;
-    try { basket.clear();status.textContent='Basket cleared.'; }
-    catch(error){status.textContent=error.message || 'Could not clear basket.';}
+    if (!window.confirm('Remove all items from this quote? This cannot be undone.')) return;
+    try { basket.clear();status.textContent='Quote cleared.'; }
+    catch(error){status.textContent=error.message || 'Could not clear quote.';}
   });
   window.addEventListener('eis:quote-basket-changed',render);
   render();

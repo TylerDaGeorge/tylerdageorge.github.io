@@ -24,14 +24,14 @@
  inputs.forEach(id=>$(id).addEventListener('change',update));
  $('csc-qty').addEventListener('input',update);
  // Phase 3A: add the current CSC configuration without touching the single-item quote route.
- if(editingLineId) $('csc-add-to-basket').textContent='Update Quote Basket Item';
+ if(editingLineId) $('csc-add-to-basket').textContent='Update Quote Item';
  $('csc-add-to-basket').addEventListener('click',()=>{
    const raw=$('csc-qty').value.trim(),feedback=$('csc-add-feedback'),basket=window.EISQuoteBasket;
    $('csc-view-basket').hidden=true;
    if(!/^\d+$/.test(raw)||!Number.isSafeInteger(Number(raw))||Number(raw)<1||Number(raw)>999){
      feedback.textContent='Enter a whole-number quantity from 1 to 999.';$('csc-qty').focus();return;
    }
-   if(!basket){feedback.textContent='Basket unavailable. Use Request CSC Quote Now.';return;}
+   if(!basket){feedback.textContent='Your quote is unavailable. Use Request CSC Quote Now.';return;}
    const s=get();
    try{
      const previous=editingLineId?basket.getItems().find(x=>x.clientLineId===editingLineId):null;
@@ -42,7 +42,7 @@
        notes:previous?previous.notes:''
      };
      const result=editingLineId?basket.replace(editingLineId,item):basket.add(item);
-     feedback.textContent=(editingLineId?'Quote item updated.':result.merged?'Quantity added to existing quote line.':'Chamber added to quote basket.')+
+     feedback.textContent=(editingLineId?'Quote item updated.':result.merged?'Quantity added to existing quote line.':'Chamber added to your quote.')+
        (basket.status().warning?' '+basket.status().warning:'');
      $('csc-view-basket').hidden=false;
    }catch(error){feedback.textContent=error.message||'Unable to save quote item.';}

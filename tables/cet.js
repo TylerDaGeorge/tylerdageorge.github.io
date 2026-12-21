@@ -93,7 +93,7 @@
   }));
   // Phase 3A: opt-in basket does not replace the existing single-item RFQ route.
   const editingLineId = params.get('basket_edit');
-  if (editingLineId) el('cet-add-to-basket').textContent = 'Update Quote Basket Item';
+  if (editingLineId) el('cet-add-to-basket').textContent = 'Update Quote Item';
   el('cet-add-to-basket').addEventListener('click', () => {
     const feedback = el('cet-add-feedback');
     const basket = window.EISQuoteBasket;
@@ -105,7 +105,7 @@
       return;
     }
     if (!basket) {
-      feedback.textContent = 'Quote basket is unavailable. Use Request a Quote Now.';
+      feedback.textContent = 'Your quote is unavailable. Use Request a Quote Now.';
       return;
     }
     try {
@@ -120,7 +120,7 @@
       };
       const result = editingLineId ? basket.replace(editingLineId, input) : basket.add(input);
       const warning = basket.status().warning;
-      feedback.textContent = (editingLineId ? 'Quote item updated.' : result.merged ? 'Quantity added to your existing quote line.' : 'Table added to your quote basket.') +
+      feedback.textContent = (editingLineId ? 'Quote item updated.' : result.merged ? 'Quantity added to your existing quote line.' : 'Table added to your quote.') +
         (warning ? ' ' + warning : '');
       el('cet-view-basket').hidden = false;
       window.EISConversion?.track('cet_quote_basket_added');

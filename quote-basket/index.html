@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quote Basket | Eden Industrial Systems</title>
+<title>Quotes | Eden Industrial Systems</title>
 <meta name="description" content="Review your configured Clean Environment Tables and Clean Staging Chambers together before requesting an equipment quotation.">
 <meta name="robots" content="noindex, follow"><meta name="theme-color" content="#183D32"><link rel="canonical" href="https://edenindustrialsystems.com/quote-basket/">
 <link rel="icon" href="/assets/FAVICON2.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/components.css"><link rel="stylesheet" href="/assets/css/quote-basket-page.css">
-<script src="/script.js" defer></script><script src="/assets/js/quote-basket.js?v=20261221" defer></script><script src="/assets/js/rfq-config.js" defer></script><script src="/assets/js/quote-basket-page.js?v=20261221" defer></script>
+<script src="/script.js" defer></script><script src="/assets/js/quote-basket.js?v=20261221b" defer></script><script src="/assets/js/rfq-config.js" defer></script><script src="/assets/js/quote-basket-page.js?v=20261221b" defer></script>
 <script src="/assets/js/conversion-events.js" defer></script>
 </head>
 <body class="eis-foundation">
@@ -26,7 +26,7 @@
       <a href="/resources/">Resources</a>
       <a href="/about/">About</a>
       <a href="/contact/">Contact</a>
-      <a href="/quote-basket/" class="basket-link" data-basket-link aria-current="page">Quote Basket <span class="basket-count" data-quote-count hidden>0</span></a>
+      <a href="/quote-basket/" class="basket-link" data-basket-link aria-current="page">Quotes <span class="basket-count" data-quote-count hidden>0</span></a>
       <a class="button small" href="/tables/#configure-title">Configure a Table</a>
     </nav>
   </div>
@@ -35,13 +35,13 @@
 <main id="main" class="basket-page">
 <section class="basket-hero"><div class="container">
   <p class="eyebrow">Eden Industrial Systems / Quotations</p>
-  <h1>Your quote basket.</h1>
+  <h1>Your quote.</h1>
   <p class="lead">Build one list of clean environment tables and staging chambers. Change quantities, review configurations, and share the details with Eden.</p>
   <p class="basket-stage">Add multiple products, then submit one RFQ online. You’ll receive a reference number after Eden securely saves your request. No payment is required.</p>
 </div></section>
 <section class="basket-section"><div class="container basket-layout">
   <div>
-    <div class="basket-intro"><h2>Selected equipment</h2><button type="button" class="basket-remove-all" id="basket-clear" hidden>Clear basket</button></div>
+    <div class="basket-intro"><h2>Selected equipment</h2><button type="button" class="basket-remove-all" id="basket-clear" hidden>Clear Quote</button></div>
     <p class="basket-status" id="basket-status" role="status" aria-live="polite"></p>
     <div id="basket-empty" class="basket-empty"><h2>No equipment added yet.</h2><p>Start by configuring a table or clean staging chamber. Your selections will appear here.</p>
       <div class="actions"><a href="/tables/#configure-title" class="button">Configure a Table</a><a href="/products/csc/#csc-configure-title" class="button secondary">Explore Chambers</a></div></div>
@@ -51,11 +51,11 @@
     <h2 id="basket-review-title">Review your request</h2>
     <p><strong id="basket-line-count">0</strong> distinct line items</p>
     <p class="basket-total" id="basket-total">Pricing confirmed by quotation.</p>
-    <p class="basket-policy">Equipment pricing excludes shipping, freight and applicable taxes. A basket is not an order or a formal quotation.</p>
+    <p class="basket-policy">Equipment pricing excludes shipping, freight and applicable taxes. This quote request is not an order or a formal quotation.</p>
     <p class="basket-stage-note">Prefer online submission for a single tracked reference number. Email and copy options remain available as alternatives.</p>
     <a class="button" id="basket-submit-online" href="/quote-request/" hidden>Submit Quote Request Online</a>
-    <button type="button" class="button secondary" id="basket-email">Email Basket Instead</button>
-    <button type="button" class="button secondary" id="basket-copy">Copy Basket Details</button>
+    <button type="button" class="button secondary" id="basket-email">Email Quote Instead</button>
+    <button type="button" class="button secondary" id="basket-copy">Copy Quote Details</button>
     <p class="basket-policy">Or email <a href="mailto:sales@edenindustrialsystems.com">sales@edenindustrialsystems.com</a>.</p>
     <a href="/tables/#configure-title" class="text-link">Add another table →</a>
   </aside>
