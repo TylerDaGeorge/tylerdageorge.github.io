@@ -166,7 +166,7 @@
   });
   window.addEventListener('eis:quote-basket-changed',render);
   render();
-  fetch('/tables/cet-prices.json').then(r=>{if(!r.ok)throw Error('Catalog unavailable');return r.json();})
+  fetch('/tables/cet-prices.json?v=20261221',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Catalog unavailable');return r.json();})
     .then(data=>{if(data && data.prices && typeof data.prices==='object') catalog=data;render();})
     .catch(()=>{catalog=null;render();});
 })();
