@@ -67,11 +67,11 @@
     return out;
   }
   function checkItem(raw) {
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Invalid basket item.');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('Invalid quote item.');
     if (FIELDS[raw.productFamily] === undefined) fail('Unknown product family.');
-    if (typeof raw.clientLineId !== 'string' || !/^[a-zA-Z0-9_-]{8,90}$/.test(raw.clientLineId)) fail('Invalid basket line ID.');
+    if (typeof raw.clientLineId !== 'string' || !/^[a-zA-Z0-9_-]{8,90}$/.test(raw.clientLineId)) fail('Invalid quote line ID.');
     if (typeof raw.sku !== 'string' || !/^[a-zA-Z0-9-]{5,120}$/.test(raw.sku) || raw.sku.indexOf(raw.productFamily.toUpperCase() + '-') !== 0) fail('Invalid SKU.');
-    if (!validQty(raw.quantity)) fail('Invalid quantity in saved basket.');
+    if (!validQty(raw.quantity)) fail('Invalid quantity in saved quote.');
     var accessories = raw.productFamily === 'cet' ? (raw.accessories === undefined ? 'NONE' : raw.accessories) : undefined;
     if (raw.productFamily === 'cet' && !Object.prototype.hasOwnProperty.call(CET_ACCESSORIES, accessories)) fail('Invalid CET options.');
     if (typeof raw.notes !== 'string' || raw.notes.length > noteLimit(accessories)) fail('Item notes are too long for the selected options.');
@@ -84,8 +84,8 @@
       if(sku!==baseSku && sku!==fullSku) fail('SKU does not match CET configuration.');
       sku=fullSku;
     }
-    if (typeof raw.addedAt !== 'string' || isNaN(Date.parse(raw.addedAt))) fail('Invalid basket date.');
-    if (typeof raw.updatedAt !== 'string' || isNaN(Date.parse(raw.updatedAt))) fail('Invalid basket date.');
+    if (typeof raw.addedAt !== 'string' || isNaN(Date.parse(raw.addedAt))) fail('Invalid quote date.');
+    if (typeof raw.updatedAt !== 'string' || isNaN(Date.parse(raw.updatedAt))) fail('Invalid quote date.');
     return {
       clientLineId: raw.clientLineId,
       productFamily: raw.productFamily,
@@ -99,48 +99,48 @@
     };
   }
   function checked(data) {
-    if (!data || data.version !== VERSION || !Array.isArray(data.items) || data.items.length > MAX_LINES) fail('Unrecognized basket format.');
+    if (!data || data.version !== VERSION || !Array.isArray(data.items) || data.items.length > MAX_LINES) fail('Unrecognized saved quote format.');
     var ids = {};
     var items = data.items.map(function (raw) {
       var item = checkItem(raw);
-      if (ids[item.clientLineId]) fail('Duplicate basket line ID.');
+      if (ids[item.clientLineId]) fail('Duplicate quote line ID.');
       ids[item.clientLineId] = true;
       return item;
     });
     return { version: VERSION, items: items };
   }
   function read() {
-    if (broken) fail(lastWarning || 'Cannot safely read the saved quote basket.');
+    if (broken) fail(lastWarning || 'Cannot safely read the saved quote.');
     if (!storageAvailable) return copy(volatileState);
     try {
       var raw = win.localStorage.getItem(KEY);
       if (raw === null) return { version: VERSION, items: [] };
-      if (raw.length > MAX_BYTES) fail('Saved quote basket is too large.');
+      if (raw.length > MAX_BYTES) fail('Saved quote is too large.');
       return checked(JSON.parse(raw));
     } catch (error) {
       if (error && (error.name === 'SecurityError' || error.name === 'NotSupportedError')) {
         storageAvailable = false;
-        lastWarning = 'Browser storage is unavailable; your basket is temporary in this tab.';
+        lastWarning = 'Browser storage is unavailable; your quote is temporary in this tab.';
         return copy(volatileState);
       }
       broken = true;
-      lastWarning = 'Saved quote basket cannot be read safely. No existing selections were overwritten.';
+      lastWarning = 'Saved quote cannot be read safely. No existing selections were overwritten.';
       fail(lastWarning);
     }
   }
   function write(next) {
     next = checked(next);
     var payload = JSON.stringify(next);
-    if (payload.length > MAX_BYTES) fail('Basket limit reached. Remove an item to continue.');
+    if (payload.length > MAX_BYTES) fail('Quote limit reached. Remove an item to continue.');
     if (storageAvailable) {
       try { win.localStorage.setItem(KEY, payload); }
       catch (error) {
         if (error && (error.name === 'SecurityError' || error.name === 'NotSupportedError')) {
           storageAvailable = false;
           volatileState = copy(next);
-          lastWarning = 'Browser storage is unavailable; your basket is temporary in this tab.';
+          lastWarning = 'Browser storage is unavailable; your quote is temporary in this tab.';
         } else {
-          fail('Could not save the basket. Your previous selections have not been changed.');
+          fail('Could not save the quote. Your previous selections have not been changed.');
         }
       }
     } else volatileState = copy(next);
@@ -184,7 +184,7 @@
         existing.updatedAt = new Date().toISOString();
         return { clientLineId: existing.clientLineId, merged: true };
       }
-      if (items.length >= MAX_LINES) fail('Quote basket holds at most 25 different lines.');
+      if (items.length >= MAX_LINES) fail('A quote holds at most 25 different lines.');
       items.push(incoming);
       return { clientLineId: incoming.clientLineId, merged: false };
     });
@@ -192,7 +192,7 @@
   function replace(id, input) {
     return mutate(function (items) {
       var index = items.findIndex(function (item) { return item.clientLineId === id; });
-      if (index < 0) fail('The original quote line is no longer in the basket.');
+      if (index < 0) fail('The original quote line is no longer in the quote.');
       var newItem = makeItem(input, id, items[index].addedAt);
       items[index] = newItem;
       return { clientLineId: id };
@@ -236,7 +236,7 @@
       node.hidden = n === 0;
     });
     doc.querySelectorAll('[data-basket-link]').forEach(function (node) {
-      node.setAttribute('aria-label', 'Quote Basket, ' + n + ' line items');
+      node.setAttribute('aria-label', 'Quotes, ' + n + ' line items');
     });
     win.dispatchEvent(new CustomEvent('eis:quote-basket-changed', { detail: { count: n } }));
   }

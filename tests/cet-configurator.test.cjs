@@ -276,8 +276,8 @@ test('quote-only CSC page does not supply an invalid Product snippet or invented
 test('all pricing pages load release-versioned calculation scripts and catalog',()=>{
   const version='20261221';
   for(const [page,script] of [['tables/index.html','tables/cet.js'],['quote-basket/index.html','assets/js/quote-basket-page.js'],['request-a-quote/index.html','assets/js/quote-phase2.js']]){
-    assert.ok(read(page).includes('src="/assets/js/quote-basket.js?v='+version+'"'));
-    const scriptVersion=script==='tables/cet.js'?version+'a':version;
+    assert.ok(read(page).includes('src="/assets/js/quote-basket.js?v='+version+'b"'));
+    const scriptVersion=script==='assets/js/quote-phase2.js'?version:version+'b';
     assert.ok(read(page).includes('src="/'+script+'?v='+scriptVersion+'"'));
     assert.ok(read(script).includes("fetch('/tables/cet-prices.json?v="+version+"'"));
   }
@@ -289,4 +289,21 @@ test('CET preview stays illustrative and the signed drawing approval process is 
   assert.doesNotMatch(html,/cet-shelf-preview-note|lower shelf preview shows an earlier construction/);
   assert.doesNotMatch(read('tables/cet.js'),/cet-shelf-preview-note/);
   assert.match(html,/Manufacturing begins after the signed approval drawing is returned/);
+});
+
+test('customer-facing quote labels are consistent while legacy links and IDs remain intact',async()=>{
+  for(const page of ["index.html","products/csc/index.html","request-a-quote/index.html","products/index.html","quote-basket/index.html","404.html","resources/index.html","contact/index.html","about/index.html","cleanroom-tables/index.html","stainless-steel-lab-tables/index.html","tables/index.html","quote-request/index.html"]){
+    const html=read(page);
+    assert.match(html,/data-basket-link(?: aria-current="page")?>Quotes </,page);
+    assert.doesNotMatch(html,/>Quote Basket |Add to Quote Basket|View your quote basket/);
+    assert.match(html,/\/assets\/js\/quote-basket\.js\?v=20261221b/);
+  }
+  for(const [page,id] of [['tables/index.html','cet-add-to-basket'],['products/csc/index.html','csc-add-to-basket']]){
+    assert.match(read(page),new RegExp('id="'+id+'"[^>]*>Add to Quote<'));
+    assert.match(read(page),/>View Quote →</);
+  }
+  const a=setup('tables/index.html');a.run('tables/cet.js');await tick();a.click('cet-add-to-basket');
+  assert.match(a.el('cet-add-feedback').textContent,/Table added to your quote\./);
+  assert.match(read('quote-basket/index.html'),/Your quote\./);
+  assert.match(read('quote-basket/index.html'),/>Copy Quote Details</);
 });

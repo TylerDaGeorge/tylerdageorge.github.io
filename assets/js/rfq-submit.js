@@ -42,10 +42,10 @@
   function renderLines() {
     itemsHost.replaceChildren();
     try {lines = basket ? basket.getItems() : [];}
-    catch(e) {lines=[];fail('Your quote basket cannot be read. Return to the basket to review the saved data.');}
+    catch(e) {lines=[];fail('Your quote cannot be read. Return to Quotes to review the saved data.');}
     el('rfq-line-summary').textContent=lines.length+' line item'+(lines.length===1?'':'s')+' selected.';
     if(!lines.length){
-      itemsHost.append(entry('p','No items are selected. Add equipment to your quote basket before submitting.'));
+      itemsHost.append(entry('p','No items are selected. Add equipment to your quote before submitting.'));
       submit.disabled=true;
       return;
     }
@@ -77,7 +77,7 @@
   }
   async function loadChallenge() {
     if(!active()) {
-      status.textContent='Online multi-item submission is not yet enabled. You can still email your basket or request one item directly.';
+      status.textContent='Online multi-item submission is not yet enabled. You can still email your quote or request one item directly.';
       submit.disabled=true;
       return;
     }
@@ -103,11 +103,11 @@
     event.preventDefault();
     if(processing || !active())return;
     errorBox.hidden=true;
-    if(!lines.length) {fail('Your quote basket is empty.');return;}
+    if(!lines.length) {fail('Your quote is empty.');return;}
     let latest;
-    try{latest=basket.getItems();}catch(e){fail('Your saved quote basket could not be read.');return;}
+    try{latest=basket.getItems();}catch(e){fail('Your saved quote could not be read.');return;}
     if(JSON.stringify(latest)!==JSON.stringify(lines)){
-      fail('Your basket changed in another tab. Reload and review it before submitting.');return;
+      fail('Your quote changed in another tab. Reload and review it before submitting.');return;
     }
     if(!form.checkValidity()){form.reportValidity();return;}
     if(!token){fail('Complete the verification challenge.');return;}
@@ -119,19 +119,19 @@
         body:JSON.stringify(payload)
       });
       let body;
-      try{body=await response.json();}catch(e){throw Error('The server response was invalid. Please retry; your basket is still saved.');}
-      if(!response.ok)throw Error(body.error||'RFQ submission failed. Your basket is preserved.');
-      if(!/^EIS-RFQ-\d{6,}$/.test(body.reference||''))throw Error('A valid RFQ reference was not returned. Your basket is preserved.');
+      try{body=await response.json();}catch(e){throw Error('The server response was invalid. Please retry; your quote is still saved.');}
+      if(!response.ok)throw Error((typeof body.error==='string'?body.error.replace(/quote basket/gi,'Quote'):null)||'RFQ submission failed. Your quote is preserved.');
+      if(!/^EIS-RFQ-\d{6,}$/.test(body.reference||''))throw Error('A valid RFQ reference was not returned. Your quote is preserved.');
       const ref=body.reference;
       el('rfq-reference').textContent=ref;
       el('rfq-success-details').textContent=body.lineCount+' line item'+(body.lineCount===1?'':'s')+' saved. Eden will review and reply to your email.';
       clearSubmissionKey();
-      try {basket.clear();}catch(e){status.textContent='Your request was received. The local basket could not be cleared automatically.';}
+      try {basket.clear();}catch(e){status.textContent='Your request was received. The saved quote could not be cleared automatically.';}
       form.hidden=true;success.hidden=false;success.focus();
       window.EISConversion?.track('rfq_submitted');
     }catch(e){
       fail(e.message||'Could not save your RFQ. Your selections remain available for retry.');
-      status.textContent='Your basket is retained. Retry the same request or contact Eden.';
+      status.textContent='Your quote is retained. Retry the same request or contact Eden.';
       if(widget!==null && window.turnstile){window.turnstile.reset(widget);token=null;}
     }finally{
       processing=false;
