@@ -40,7 +40,7 @@
     const price=window.EISQuoteBasket.cetUnitPrice(catalog,{type:q.get('tabletop')||'ST',material:q.get('material')||'SST',width:W,depth:D,height:H},Number(qty.value),accessories());
     estimate.textContent=price!==null?
       `Equipment estimate: ${money(price*Number(qty.value))}. Freight and tax additional; formal quote to follow.`:
-      'Equipment pricing and delivery are confirmed with the formal quotation.'+(window.EISQuoteBasket.hasCasters(accessories())?' Braked casters add '+money(window.EISQuoteBasket.casterSurcharge)+' per table.':'');
+      'Equipment pricing and delivery are confirmed with the formal quotation.';
     options.value=[['top style',q.get('tabletop')],['material',q.get('material')],['width',W],['depth',D],['height',H],['options',window.EISQuoteBasket.accessoryLabel(accessories())],['quantity',qty.value]].map(([k,v])=>k+': '+(v||'')).join(' | ');
   }
   if(q.get('product')==='cet') {
