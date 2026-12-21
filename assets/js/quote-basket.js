@@ -17,7 +17,6 @@
     BOTH: 'Lower shelf + caster wheels with brakes'
   });
   const CET_SUFFIXES = Object.freeze({NONE:'', CASTERS:'-1', SHELF:'-2', BOTH:'-1-2'});
-  const CASTER_SURCHARGE=187;
   function accessoryLabel(code) { return CET_ACCESSORIES[code] || CET_ACCESSORIES.NONE; }
   function hasCasters(code) { return code==='CASTERS'||code==='BOTH'; }
   function cetTopLabel(type) { return ({ST:'solid top',PT:'perforated top',LT:'laminate top','ESD-LT':'ESD laminate top'})[type]||type; }
@@ -25,10 +24,10 @@
   function cetMaterialLabel(material) { return ({SST:'304 stainless steel',SSTL:'316L stainless steel',WHT:'White',BLK:'Black'})[material]||material; }
   function validCetSurface(type,material) { return isLaminate(type)?['WHT','BLK'].includes(material):['ST','PT'].includes(type)&&['SST','SSTL'].includes(material); }
   function cetUnitPrice(catalog, options, quantity, accessories='NONE') {
-    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>5||options.type!=='ST'||options.material!=='SST'||!['NONE','CASTERS'].includes(accessories))return null;
-    const tier=catalog?.prices?.[cetSku(options)];
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>5||options.type!=='ST'||options.material!=='SST'||!Object.prototype.hasOwnProperty.call(CET_SUFFIXES,accessories))return null;
+    const tier=catalog?.prices?.[cetSku(options,accessories)];
     const value=Array.isArray(tier)?tier[quantity-1]:null;
-    return Number.isFinite(value)&&value>=0?value+(hasCasters(accessories)?CASTER_SURCHARGE:0):null;
+    return Number.isFinite(value)&&value>=0?value:null;
   }
   function cetSku(options, code='NONE') {
     if(!Object.prototype.hasOwnProperty.call(CET_SUFFIXES,code)) fail('Invalid CET options.');
@@ -243,7 +242,7 @@
   }
   var api = Object.freeze({
     add: add, replace: replace, setQuantity: setQuantity, setNotes: setNotes,
-    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce, accessoryLabel: accessoryLabel, cetSku: cetSku, cetUnitPrice: cetUnitPrice, cetTopLabel: cetTopLabel, cetMaterialLabel: cetMaterialLabel, isLaminate: isLaminate, validCetSurface: validCetSurface, hasCasters: hasCasters, casterSurcharge: CASTER_SURCHARGE, noteLimit: noteLimit, wireItem: wireItem
+    remove: remove, clear: clear, getItems: getItems, count: count, status: status, refresh: announce, accessoryLabel: accessoryLabel, cetSku: cetSku, cetUnitPrice: cetUnitPrice, cetTopLabel: cetTopLabel, cetMaterialLabel: cetMaterialLabel, isLaminate: isLaminate, validCetSurface: validCetSurface, hasCasters: hasCasters, noteLimit: noteLimit, wireItem: wireItem
   });
   win.EISQuoteBasket = api;
   win.addEventListener('storage', function (event) { if (event.key === KEY) announce(); });

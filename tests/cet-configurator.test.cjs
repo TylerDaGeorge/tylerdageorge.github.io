@@ -49,7 +49,7 @@ function setup(page,query='',initialBasket=null) {
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const qp=url=>new URL(url,'https://edenindustrialsystems.com').searchParams;
 
-test('all priced dimensions share one price label; caster surcharge is exact and shelf pricing is never guessed',async()=>{
+test('all priced dimensions and options display exact configured-SKU prices',async()=>{
   const a=setup('tables/index.html');
   a.run('tables/cet.js');await tick();
   assert.equal(a.el('cet-price-label').textContent,'Price per table');
@@ -63,16 +63,12 @@ test('all priced dimensions share one price label; caster surcharge is exact and
     a.select('cet-accessories',opt);
     const q=qp(a.el('cet-quote-link').href);
     assert.equal(q.get('accessories'),opt);
-    if(opt==='CASTERS'){
-      const price=catalog.prices['CET-ST-SST-36Wx36Dx30H'][0]+187;
-      assert.equal(q.get('unit_price'),String(price));
-      assert.equal(q.get('estimated_total'),String(price));
-      assert.match(a.el('cet-price-value').textContent,/^\$/);
-    }else{
-      assert.equal(a.el('cet-price-value').textContent,'Confirmed with quote');
-      assert.equal(q.has('unit_price'),false);
-    }
     const expected='CET-ST-SST-36Wx36Dx30H'+({SHELF:'-2',CASTERS:'-1',BOTH:'-1-2'})[opt];
+    const price=catalog.prices[expected][0];
+    assert.equal(q.get('unit_price'),String(price));
+    assert.equal(q.get('estimated_total'),String(price));
+    assert.match(a.el('cet-price-value').textContent,/^\$/);
+    assert.equal(a.el('cet-shelf-preview-note').hidden,!['SHELF','BOTH'].includes(opt));
     assert.equal(q.get('sku'),expected);assert.equal(a.el('cet-sku').textContent,expected);
     a.click('cet-add-to-basket');
   }
@@ -139,22 +135,40 @@ test('saved configurator item shows the full SKU in the basket and multi-item qu
   assert.equal(c.win.EISQuoteBasket.wireItem(c.win.EISQuoteBasket.getItems()[0]).configuredSku,full);
 });
 
-test('caster surcharge applies per table to every priced catalog size and quantity tier',()=>{
+test('all 144 configured ST-SST SKUs and 720 quantity-tier prices resolve exactly',()=>{
   const a=setup('tables/index.html'),api=a.win.EISQuoteBasket;
-  for(const [sku,prices] of Object.entries(catalog.prices)){
-    const m=sku.match(/^CET-ST-SST-(\d+)Wx(\d+)Dx(\d+)H$/);if(!m)continue;
-    const options={type:'ST',material:'SST',width:m[1],depth:m[2],height:m[3]};
-    for(let qty=1;qty<=5;qty++){
-      assert.equal(api.cetUnitPrice(catalog,options,qty,'CASTERS'),prices[qty-1]+187);
-      assert.equal(api.cetUnitPrice(catalog,options,qty,'BOTH'),null);
+  const suffixes={NONE:'',CASTERS:'-1',SHELF:'-2',BOTH:'-1-2'};
+  let count=0;
+  for(const width of [36,48,60,72,84,96])for(const depth of [24,30,36])for(const height of [30,36]){
+    const options={type:'ST',material:'SST',width,depth,height};
+    const base=api.cetSku(options);
+    for(const [opt,suffix] of Object.entries(suffixes)){
+      const sku=base+suffix,prices=catalog.prices[sku];
+      assert.ok(Array.isArray(prices)&&prices.length===5,sku+' is complete');
+      assert.equal(api.cetSku(options,opt),sku);
+      for(let qty=1;qty<=5;qty++){
+        assert.ok(Number.isSafeInteger(prices[qty-1])&&prices[qty-1]>0&&prices[qty-1]%5===0,sku);
+        assert.equal(api.cetUnitPrice(catalog,options,qty,opt),prices[qty-1]);
+        count++;
+      }
+      assert.equal(api.cetUnitPrice(catalog,options,6,opt),null);
+      assert.equal(api.cetUnitPrice(catalog,{...options,type:'PT'},1,opt),null);
+      assert.equal(api.cetUnitPrice(catalog,{...options,material:'SSTL'},1,opt),null);
     }
-    assert.equal(api.cetUnitPrice(catalog,options,6,'CASTERS'),null);
   }
+  assert.equal(count,720);
+  assert.equal(Object.keys(catalog.prices).filter(s=>s.startsWith('CET-ST-SST-')).length,144);
+  const options={type:'ST',material:'SST',width:48,depth:24,height:30};
+  assert.equal(api.cetUnitPrice(catalog,options,1,'INVALID'),null);
+  assert.equal(api.cetUnitPrice(catalog,{...options,width:42},1,'NONE'),null);
+  assert.equal(api.cetUnitPrice({prices:{[api.cetSku(options)]:[1285,1210,1185,1170,1165]}},options,1,'BOTH'),null);
+  assert.equal(api.cetUnitPrice(catalog,options,0,'NONE'),null);
+  assert.equal(api.cetUnitPrice(catalog,options,1.5,'NONE'),null);
 });
-test('caster pricing survives direct quote and quantity changes and basket review',async()=>{
-  const a=setup('tables/index.html','?tabletop=ST&material=SST&width=72&depth=30&height=30&quantity=2&accessories=CASTERS');
+test('configured accessory pricing survives direct quote and quantity changes and basket review',async()=>{
+  const a=setup('tables/index.html','?tabletop=ST&material=SST&width=72&depth=30&height=30&quantity=2&accessories=BOTH');
   a.run('tables/cet.js');await tick();
-  const base='CET-ST-SST-72Wx30Dx30H',price=catalog.prices[base][1]+187;
+  const base='CET-ST-SST-72Wx30Dx30H-1-2',price=catalog.prices[base][1];
   const usd=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n);
   assert.equal(a.el('cet-price-value').textContent,usd(price));
   a.click('cet-add-to-basket');
@@ -162,7 +176,7 @@ test('caster pricing survives direct quote and quantity changes and basket revie
   b.run('assets/js/quote-phase2.js');await tick();
   assert.ok(b.el('cet-selected-pricing').textContent.includes(usd(price*2)));
   b.el('quantity').value='3';b.el('quantity').dispatchEvent({type:'input'});
-  assert.ok(b.el('cet-selected-pricing').textContent.includes(usd((catalog.prices[base][2]+187)*3)));
+  assert.ok(b.el('cet-selected-pricing').textContent.includes(usd(catalog.prices[base][2]*3)));
   const c=setup('quote-basket/index.html','',a.saved());c.run('assets/js/quote-basket-page.js');await tick();
   assert.ok(c.el('basket-total').textContent.includes(usd(price*2)));
 });

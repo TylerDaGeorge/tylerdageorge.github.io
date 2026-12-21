@@ -105,7 +105,7 @@
       if (pricing) {subtotal += pricing.total;card.append(node('p','basket-item-price',money(pricing.unit)+' per table · equipment subtotal '+money(pricing.total)));}
       else {
         pricedAll = false;
-        card.append(node('p','basket-review-price','Pricing confirmed with formal quotation.'+(item.productFamily==='cet'&&basket.hasCasters(item.accessories)?' Braked casters add '+money(basket.casterSurcharge)+' per table.':'')));
+        card.append(node('p','basket-review-price','Pricing confirmed with formal quotation.'));
       }
       const controls = node('div','basket-item-controls');
       const qtyGroup = node('div','basket-quantity-group');
