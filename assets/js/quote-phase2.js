@@ -65,6 +65,6 @@
   });
   qty.addEventListener('input',()=>qty.setCustomValidity(''));
   showGroup(product.value);
-  if(configured())fetch('/tables/cet-prices.json').then(r=>{if(!r.ok)throw Error('Catalog unavailable');return r.json();})
+  if(configured())fetch('/tables/cet-prices.json?v=20261221',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Catalog unavailable');return r.json();})
     .then(data=>{catalog=data;updateSummary();}).catch(()=>{catalog=null;updateSummary();});
 })();

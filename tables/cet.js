@@ -159,7 +159,7 @@
     window.addEventListener('afterprint',cleanup);window.print();
   });
   restore();render();
-  fetch('/tables/cet-prices.json').then(r=>{if(!r.ok)throw Error('Unavailable');return r.json();})
+  fetch('/tables/cet-prices.json?v=20261221',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Unavailable');return r.json();})
     .then(data=>{if(!data || !data.prices || typeof data.prices!=='object')throw Error('Invalid catalog');catalog=data;render();})
     .catch(()=>{priceError=true;catalog=null;render();});
 })();
