@@ -1,3 +1,4 @@
+import {billingInput,getBilling,invoiceMode,issueInvoice,refreshBilling,billingGate} from './invoicing.js';
 /* Eden Phase 4 sales administration.
  * Same-origin, single-mailbox passwordless login; quote approvals are manual.
  * All private routes fail closed unless ADMIN_AUTH_SECRET and RFQ_DB are present.
@@ -123,6 +124,8 @@ async function markRfqTest(db,id,body){
  const row=await db.prepare('SELECT id,is_test FROM rfqs WHERE id=?').bind(id).first();
  if(!row)return j({error:'RFQ not found.'},404);
  if(row.is_test===1)return j({ok:true,alreadyTest:true,is_test:1});
+ const billing=await db.prepare('SELECT b.order_id FROM order_billing b JOIN sales_orders o ON o.id=b.order_id WHERE o.rfq_id=? LIMIT 1').bind(id).first();
+ if(billing)return j({error:'An invoice-managed order cannot be reclassified as TEST.'},409);
  const result=await db.prepare('UPDATE rfqs SET is_test=1 WHERE id=? AND is_test=0').bind(id).run();
  if(!result.meta?.changes)return j({error:'RFQ changed. Refresh.'},409);
  return j({ok:true,is_test:1});
@@ -252,13 +255,16 @@ async function quoteDecision(db,id,body){
  await db.prepare('INSERT INTO quote_events(quote_id,event_type,note) VALUES(?,?,?)').bind(id,status,po?'Customer PO: '+po:'Manual status update').run();
  return j({ok:true,status});
 }
-async function convertOrder(db,id,body){
+async function convertOrder(db,env,id,body){
  const quote=await fullQuote(db,id);
  if(!quote)return j({error:'Quote not found.'},404);
  const old=await db.prepare('SELECT id,order_number FROM sales_orders WHERE quote_id=?').bind(id).first();
  if(old)return j({ok:true,existing:true,orderId:old.id,orderNumber:old.order_number});
  if(quote.status!=='accepted')return j({error:'Only accepted quotations can become sales orders.'},409);
- const gate=body.payment_gate;
+ const invoiced=body.payment_gate==='stripe_invoice';
+ const gate=invoiced?'terms_approved':body.payment_gate; // legacy schema; order_billing is authoritative
+ let billing=null;
+ if(invoiced)billing=billingInput(env,quote,body);
  if(!['paid','terms_approved'].includes(gate))return j({error:'Record a manually confirmed payment or manually approved credit terms.'},400);
  if(body.payment_verification==='stripe_verified'||body.stripe_verified===true)
   return j({error:'Stripe verification cannot be set manually. A trusted Stripe integration is required.'},400);
@@ -270,18 +276,20 @@ async function convertOrder(db,id,body){
   db.prepare("INSERT INTO sales_order_lines(order_id,line_no,sku,description,quantity,unit_price_cents) SELECT o.id,l.line_no,l.sku,l.description,l.quantity,l.unit_price_cents FROM sales_orders o JOIN quote_lines l ON l.quote_id=o.quote_id WHERE o.quote_id=?").bind(id),
   db.prepare("UPDATE rfqs SET status='closed' WHERE id=?").bind(quote.rfq_id)
  ];
+ if(billing)statements.push(db.prepare('INSERT INTO order_billing(order_id,plan,mode,billing_email,billing_address_json,drawing_reference,tax_reference) SELECT id,?,?,?,?,?,? FROM sales_orders WHERE quote_id=?').bind(billing.plan,billing.mode,billing.email,JSON.stringify(billing.address),billing.drawing,billing.tax,id));
  try{await db.batch(statements);}catch(e){return j({error:'Could not create sales order, or one already exists.'},409);}
  const order=await db.prepare('SELECT id FROM sales_orders WHERE quote_id=?').bind(id).first();
  await db.prepare('UPDATE sales_orders SET order_number=? WHERE id=?').bind(orderNo(order.id),order.id).run();
- await db.prepare("INSERT INTO quote_events(quote_id,event_type,note) VALUES(?,'order_converted',?)").bind(id,'Order '+orderNo(order.id)+' | payment gate: '+gate).run();
+ await db.prepare("INSERT INTO quote_events(quote_id,event_type,note) VALUES(?,'order_converted',?)").bind(id,'Order '+orderNo(order.id)+' | payment gate: '+(invoiced?'Stripe invoicing / '+billing.plan:gate)).run();
  return j({ok:true,orderId:order.id,orderNumber:orderNo(order.id)},201);
 }
-async function orderStatus(db,id,body){
+async function orderStatus(db,env,id,body){
  const order=await db.prepare('SELECT o.id,o.status,r.is_test FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id WHERE o.id=?').bind(id).first();
  if(!order)return j({error:'Order not found.'},404);
  if(order.is_test===1&&body.status!=='cancelled')return j({error:'TEST orders cannot advance to production or shipping. Cancel the test order.'},409);
  const allowed={pending:['in_production','cancelled'],in_production:['ready_to_ship','cancelled'],ready_to_ship:['shipped'],shipped:['completed'],completed:[],cancelled:[]};
  if(!allowed[order.status]?.includes(body.status))return j({error:'Invalid order transition.'},409);
+ const blocked=await billingGate(env,id,body.status);if(blocked)return j({error:blocked},409);
  const update=await db.prepare('UPDATE sales_orders SET status=?,updated_at=? WHERE id=? AND status=?').bind(body.status,NOW(),id,order.status).run();
  if(!update.meta?.changes)return j({error:'Order changed; refresh.'},409);
  return j({ok:true,status:body.status});
@@ -293,8 +301,10 @@ async function handleApi(request,env,url){
  const rfqTestMatch=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})\/test$/);
  const quoteCreate=path.match(/^\/admin\/api\/rfqs\/(\d{1,9})\/quote$/);
  const quoteMatch=path.match(/^\/admin\/api\/quotes\/(\d{1,9})(?:\/(pdf|send|revise|decision|order))?$/);
+ const invoiceMatch=path.match(/^\/admin\/api\/orders\/(\d{1,9})\/(invoice|refresh-invoices)$/);
+ if(invoiceMatch&&method==='POST'){const id=Number(invoiceMatch[1]);if(invoiceMatch[2]==='invoice')return issueInvoice(env,id,await bodyJson(request));return j(await refreshBilling(env,id));}
  const orderMatch=path.match(/^\/admin\/api\/orders\/(\d{1,9})(?:\/status)?$/);
- if(method==='GET'&&path==='/admin/api/dashboard')return j(await dashboard(db));
+ if(method==='GET'&&path==='/admin/api/dashboard')return j({...await dashboard(db),invoice_mode:invoiceMode(env)});
  if(method==='GET'&&rfqMatch){const v=await fullRfq(db,Number(rfqMatch[1]));return v?j(v):j({error:'RFQ not found.'},404);}
  if(method==='POST'&&rfqStatusMatch)return changeRfqStatus(db,Number(rfqStatusMatch[1]),await bodyJson(request));
  if(method==='POST'&&rfqTestMatch)return markRfqTest(db,Number(rfqTestMatch[1]),await bodyJson(request));
@@ -307,7 +317,7 @@ async function handleApi(request,env,url){
   if(method==='POST'&&action==='send')return sendQuote(db,env,id);
   if(method==='POST'&&action==='revise')return reviseQuote(db,id);
   if(method==='POST'&&action==='decision')return quoteDecision(db,id,await bodyJson(request));
-  if(method==='POST'&&action==='order')return convertOrder(db,id,await bodyJson(request));
+  if(method==='POST'&&action==='order')return convertOrder(db,env,id,await bodyJson(request));
  }
  if(method==='GET'&&path==='/admin/api/orders')return j((await db.prepare("SELECT o.*,r.company,r.is_test,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id ORDER BY o.id DESC LIMIT 150").all()).results||[]);
  if(orderMatch){
@@ -316,9 +326,11 @@ async function handleApi(request,env,url){
    const order=await db.prepare('SELECT o.*,r.company,r.email,r.customer_name,r.is_test,q.quote_number,q.revision FROM sales_orders o JOIN rfqs r ON r.id=o.rfq_id JOIN quotes q ON q.id=o.quote_id WHERE o.id=?').bind(id).first();
    if(!order)return j({error:'Order not found.'},404);
    order.lines=(await db.prepare('SELECT * FROM sales_order_lines WHERE order_id=? ORDER BY line_no').bind(id).all()).results||[];
+   order.billing=await getBilling(db,id);
+   order.invoice_mode=invoiceMode(env);
    return j(order);
   }
-  if(method==='POST'&&path.endsWith('/status'))return orderStatus(db,id,await bodyJson(request));
+  if(method==='POST'&&path.endsWith('/status'))return orderStatus(db,env,id,await bodyJson(request));
  }
  return j({error:'Not found.'},404);
 }
@@ -355,3 +367,4 @@ export async function handleAdmin(request,env){
   return j({error:'The admin request could not be completed.'},503);
  }
 }
+
