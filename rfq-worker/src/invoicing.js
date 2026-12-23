@@ -5,10 +5,17 @@ const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'cont
 const fail=(message,status=409)=>json({error:message},status);
 const clean=(v,max)=>typeof v==='string'&&v.trim().length<=max?v.trim():'';
 const idOf=v=>typeof v==='string'?v:v?.id;
+function credentials(env,mode){
+ if(mode==='live')return {key:env.STRIPE_INVOICE_LIVE_KEY,secret:env.STRIPE_INVOICE_LIVE_WEBHOOK_SECRET};
+ if(mode==='test')return {key:env.STRIPE_INVOICE_KEY,secret:env.STRIPE_INVOICE_WEBHOOK_SECRET};
+ return {};
+}
+function credentialMode(env,mode){
+ const {key,secret}=credentials(env,mode);
+ return ['test','live'].includes(mode)&&key?.startsWith('rk_'+mode+'_')&&secret?.startsWith('whsec_')?mode:null;
+}
 export function invoiceMode(env){
- const mode=env.STRIPE_INVOICE_MODE;
- return env.STRIPE_INVOICING_ENABLED==='true'&&['test','live'].includes(mode)&&
-  env.STRIPE_INVOICE_KEY?.startsWith('rk_'+mode+'_')&&env.STRIPE_INVOICE_WEBHOOK_SECRET?.startsWith('whsec_')?mode:null;
+ return env.STRIPE_INVOICING_ENABLED==='true'?credentialMode(env,env.STRIPE_INVOICE_MODE):null;
 }
 export function billingInput(env,quote,body){
  const mode=invoiceMode(env);
@@ -31,7 +38,7 @@ export function billingInput(env,quote,body){
 async function stripe(env,path,params,key){
  const mode=invoiceMode(env);
  if(!mode)throw Error('Stripe invoice integration disabled.');
- const headers={'Authorization':'Bearer '+env.STRIPE_INVOICE_KEY,'Stripe-Version':'2026-12-16.endive'};
+ const headers={'Authorization':'Bearer '+credentials(env,mode).key,'Stripe-Version':'2026-12-16.endive'};
  if(key)headers['Idempotency-Key']=key;
  const response=await fetch('https://api.stripe.com/v1/'+path,{method:params?'POST':'GET',headers:{...headers,...(params?{'Content-Type':'application/x-www-form-urlencoded'}:{})},body:params?new URLSearchParams(params):undefined});
  if(!response.ok)throw Error('Stripe invoice API request failed ('+response.status+').');
@@ -126,6 +133,21 @@ export async function billingGate(env,id,next){
  if(f.plan==='deposit')return deposit?null:'Verify the deposit payment first.';
  return full?null:'Full Stripe-verified payment is required.';
 }
+// Leave draft advancement disabled until the operator explicitly sends the
+// verified invoice. After sending, enable Stripe's configured reminders only
+// when the production setting is deliberately enabled.
+async function enableReminders(env,b,row,invoice){
+ if(b.mode!=='live'||env.STRIPE_INVOICE_AUTO_REMINDERS_ENABLED!=='true'||invoice.status!=='open'||invoice.auto_advance===true)return null;
+ try{
+  const updated=await stripe(env,'invoices/'+row.stripe_invoice_id,{auto_advance:'true'},row.request_key+'-reminders');
+  verifyInvoice(updated,row,b);
+  if(updated.status==='open'&&updated.auto_advance!==true)throw Error('Reminders not enabled.');
+  return null;
+ }catch{
+  console.error('Invoice sent; unable to confirm automatic reminders.');
+  return 'Invoice sent successfully, but automatic reminders could not be confirmed. Check this invoice in Stripe.';
+ }
+}
 export async function issueInvoice(env,id,body){
  const db=env.RFQ_DB,o=await getOrder(db,id),b=await getBilling(db,id);
  if(!o||!b)return fail('Invoice-managed order not found.',404);
@@ -177,7 +199,8 @@ export async function issueInvoice(env,id,body){
   v=await stripe(env,'invoices/'+row.stripe_invoice_id+'/send',{},k+'-send');
   verifyInvoice(v,row,b);
   await db.prepare('UPDATE order_invoices SET sent_at=COALESCE(sent_at,?),stripe_number=?,status=?,hosted_url=?,pdf_url=?,due_date=?,updated_at=? WHERE id=?').bind(now(),v.number||null,v.status,validUrl(v.hosted_invoice_url,'invoice.stripe.com'),validUrl(v.invoice_pdf,'pay.stripe.com'),v.due_date||null,now(),row.id).run();
-  return json({ok:true,billing:await getBilling(db,id)});
+  const reminder_warning=await enableReminders(env,b,row,v);
+  return json({ok:true,billing:await getBilling(db,id),...(reminder_warning?{reminder_warning}:{})});
  }catch(e){console.error('Stripe invoice issuance failed; stage reserved.');return fail('Stripe could not confirm sending. Retry the same stage; do not create a separate invoice.',503);}
 }
 async function validSignature(secret,raw,header){
@@ -187,10 +210,15 @@ async function validSignature(secret,raw,header){
  const bytes=await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(ts+'.'+raw)),sig=[...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,'0')).join('');
  return parts.filter(v=>v[0]==='v1').some(v=>{const s=v[1]||'';let diff=s.length^sig.length;for(let i=0;i<sig.length;i++)diff|=sig.charCodeAt(i)^(s.charCodeAt(i)||0);return diff===0;});
 }
-export async function invoiceWebhook(request,env){
- if(request.method!=='POST'||!invoiceMode(env)||!env.RFQ_DB)return fail('Unavailable.',503);
+export async function invoiceWebhook(request,env,mode){
+ // The route selects the credential namespace independently of invoice
+ // issuance. Reconciliation remains possible with new issuance disabled.
+ if(request.method!=='POST'||!credentialMode(env,mode)||!env.RFQ_DB)return fail('Unavailable.',503);
  const raw=await request.text();
- if(raw.length>500000||!await validSignature(env.STRIPE_INVOICE_WEBHOOK_SECRET,raw,request.headers.get('stripe-signature')))return fail('Invalid Stripe signature.',400);
+ if(raw.length>500000||!await validSignature(credentials(env,mode).secret,raw,request.headers.get('stripe-signature')))return fail('Invalid Stripe signature.',400);
+ // This scoped configuration is used only by the internal reconciliation
+ // code, never by an invoice creation or administrative endpoint.
+ env={...env,STRIPE_INVOICING_ENABLED:'true',STRIPE_INVOICE_MODE:mode};
  try{
   const e=JSON.parse(raw),object=e.data?.object;
   if(e.livemode!==(invoiceMode(env)==='live')||!object)return fail('Invalid Stripe event.',400);
