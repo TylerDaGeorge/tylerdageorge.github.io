@@ -201,8 +201,8 @@ test('pdf generator paginates long quotations safely',()=>{
 function setupStripeMock(r,mode='live'){
  r.env.STRIPE_INVOICING_ENABLED='true';
  r.env.STRIPE_INVOICE_MODE=mode;
- r.env.STRIPE_INVOICE_KEY='rk_'+mode+'_unit_test_mock';
- r.env.STRIPE_INVOICE_WEBHOOK_SECRET='whsec_mock_invoicing_sig';
+ r.env[mode==='live'?'STRIPE_INVOICE_LIVE_KEY':'STRIPE_INVOICE_KEY']='rk_'+mode+'_unit_test_mock';
+ r.env[mode==='live'?'STRIPE_INVOICE_LIVE_WEBHOOK_SECRET':'STRIPE_INVOICE_WEBHOOK_SECRET']='whsec_mock_invoicing_sig';
  const old=globalThis.fetch, customers=new Map(), invoices=new Map(), payments=new Map(), idempotency=new Map(), calls=[];
  let sequence=0;
  const live=mode==='live';
@@ -214,7 +214,7 @@ function setupStripeMock(r,mode='live'){
   let v;
   if(u.pathname==='/v1/customers'){v={id:'cus_mock_'+(++sequence),livemode:live,...p};customers.set(v.id,v);}
   else if(u.pathname==='/v1/invoices'&&opts.method==='POST'){
-   v={id:'in_mock_'+(++sequence),livemode:live,customer:p.customer,currency:'usd',status:'draft',total:0,amount_due:0,amount_paid:0,amount_remaining:0,metadata:{eden_invoice_key:p['metadata[eden_invoice_key]']},lines:[]};invoices.set(v.id,v);
+   v={id:'in_mock_'+(++sequence),livemode:live,customer:p.customer,currency:'usd',status:'draft',auto_advance:false,total:0,amount_due:0,amount_paid:0,amount_remaining:0,metadata:{eden_invoice_key:p['metadata[eden_invoice_key]']},lines:[]};invoices.set(v.id,v);
   }else if(u.pathname==='/v1/invoiceitems'){
    const i=invoices.get(p.invoice);assert.equal(i.status,'draft');i.lines.push(p);i.total+=Number(p.amount);i.amount_due=i.total;i.amount_remaining=i.total;v={id:'ii_mock_'+(++sequence),livemode:live};
   }else if(u.pathname==='/v1/invoice_payments'){
@@ -224,7 +224,8 @@ function setupStripeMock(r,mode='live'){
   }else if(u.pathname.startsWith('/v1/invoices/')){
    const [, , ,id,action]=u.pathname.split('/');v=invoices.get(id);
    if(action==='finalize'){assert.equal(p.auto_advance,'false');v.status='open';v.number='EIS-INV-'+sequence;v.hosted_invoice_url='https://invoice.stripe.com/i/mock';v.invoice_pdf='https://pay.stripe.com/invoice/mock/pdf';v.due_date=1799999999;}
-   if(action==='send'){assert.equal(v.status,'open');}
+   if(action==='send'){assert.equal(v.status,'open');assert.equal(v.auto_advance,false);}
+   if(!action&&opts.method==='POST'&&p.auto_advance==='true'){assert.equal(v.status,'open');if(r.env.MOCK_REMINDERS_FAIL==='true')return Response.json({error:'mock failure'},{status:503});v.auto_advance=true;}
   }else throw Error('Unexpected Stripe API '+u.pathname);
   if(key)idempotency.set(key,structuredClone(v));return Response.json(v);
  };
@@ -232,9 +233,9 @@ function setupStripeMock(r,mode='live'){
   if(real){const pi='pi_mock_'+(++sequence);payments.set(id,{record:{status:'paid',amount_paid:i.total,currency:'usd',livemode:live,invoice:id,payment:{type:'payment_intent',payment_intent:pi}},intent:{id:pi,livemode:live,status:'succeeded',currency:'usd',amount_received:i.total,latest_charge:{paid:true,captured:true,disputed:false,refunded:false,amount_refunded:0,amount:i.total}}});}}
  async function webhook(type,object,valid=true){
   const raw=JSON.stringify({id:'evt_'+(++sequence),type,livemode:live,data:{object}}),ts=Math.floor(Date.now()/1000);
-  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(r.env.STRIPE_INVOICE_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(r.env[mode==='live'?'STRIPE_INVOICE_LIVE_WEBHOOK_SECRET':'STRIPE_INVOICE_WEBHOOK_SECRET']),{name:'HMAC',hash:'SHA-256'},false,['sign']);
   const sig=[...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(ts+'.'+raw)))].map(v=>v.toString(16).padStart(2,'0')).join('');
-  return worker.fetch(new Request(host+'/api/stripe-invoices/webhook',{method:'POST',headers:{'Stripe-Signature':'t='+ts+',v1='+(valid?sig:'bad')},body:raw}),r.env,{waitUntil(){}});
+  return worker.fetch(new Request(host+(mode==='live'?'/api/stripe-invoices/live/webhook':'/api/stripe-invoices/webhook'),{method:'POST',headers:{'Stripe-Signature':'t='+ts+',v1='+(valid?sig:'bad')},body:raw}),r.env,{waitUntil(){}});
  }
  return {customers,invoices,payments,calls,pay,webhook};
 }
@@ -313,4 +314,53 @@ test('Net 30 requires explicit credit approval and an issued invoice before prod
  assert.equal((await r.call('POST',path+'/status',{status:'in_production'})).status,409);
  assert.equal((await r.call('POST',path+'/invoice',{stage:'full',expected_cents:o.amount_cents,confirm_send:true})).status,200);
  assert.equal((await r.call('POST',path+'/status',{status:'in_production'})).status,200);
+});
+
+test('live reminders start only after an explicit send, duplicate clicks do not resend, and webhook works while issuance disabled',async()=>{
+ const r=setup(),s=setupStripeMock(r);r.env.STRIPE_INVOICE_AUTO_REMINDERS_ENABLED='true';
+ const id=await accepted(r);
+ const c=await r.call('POST','/admin/api/quotes/'+id+'/order',invoicePayload());assert.equal(c.status,201);
+ const path='/admin/api/orders/'+c.body.orderId,o=(await r.call('GET',path)).body;
+ const request={stage:'full',expected_cents:o.amount_cents,confirm_send:true};
+ assert.equal((await r.call('POST',path+'/invoice',{...request,confirm_send:false})).status,400);
+ assert.equal(s.calls.length,0);
+ const sent=await r.call('POST',path+'/invoice',request);assert.equal(sent.status,200,JSON.stringify(sent.body));
+ const invoice=s.invoices.get(sent.body.billing.invoices[0].stripe_invoice_id);assert.equal(invoice.auto_advance,true);
+ const sendIndex=s.calls.findIndex(x=>x.path.endsWith('/send'));
+ const reminderIndex=s.calls.findIndex(x=>x.params.auto_advance==='true');
+ assert.ok(sendIndex>=0&&reminderIndex>sendIndex);
+ assert.equal((await r.call('POST',path+'/invoice',request)).status,200);
+ assert.equal(s.calls.filter(x=>x.path.endsWith('/send')).length,1);
+ r.env.STRIPE_INVOICING_ENABLED='false';s.pay(invoice.id);
+ assert.equal((await r.call('POST',path+'/invoice',request)).status,409);
+ assert.equal((await s.webhook('invoice.paid',{id:invoice.id})).status,200);
+ assert.equal((await r.call('GET',path)).body.payment_verification,'stripe_verified');
+});
+
+test('sandbox cannot auto-remind, and live signature cannot authenticate on the sandbox endpoint',async()=>{
+ const r=setup(),s=setupStripeMock(r,'test');r.env.STRIPE_INVOICE_AUTO_REMINDERS_ENABLED='true';
+ const id=await accepted(r,true);
+ const c=await r.call('POST','/admin/api/quotes/'+id+'/order',invoicePayload());assert.equal(c.status,201);
+ const path='/admin/api/orders/'+c.body.orderId,o=(await r.call('GET',path)).body;
+ const sent=await r.call('POST',path+'/invoice',{stage:'full',expected_cents:o.amount_cents,confirm_send:true});assert.equal(sent.status,200);
+ assert.equal(s.invoices.get(sent.body.billing.invoices[0].stripe_invoice_id).auto_advance,false);
+ assert.equal(s.calls.filter(x=>x.params.auto_advance==='true').length,0);
+ // Distinct active mode and distinct signing keys: a sandbox signature never validates on live.
+ r.env.STRIPE_INVOICE_LIVE_KEY='rk_live_unit_test_mock';
+ r.env.STRIPE_INVOICE_LIVE_WEBHOOK_SECRET='whsec_mock_separate_live_sig';
+ const raw=JSON.stringify({type:'invoice.paid',livemode:false,data:{object:{id:'in_mock'}}}),ts=Math.floor(Date.now()/1000);
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(r.env.STRIPE_INVOICE_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=[...new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(ts+'.'+raw)))].map(v=>v.toString(16).padStart(2,'0')).join('');
+ assert.equal((await worker.fetch(new Request(host+'/api/stripe-invoices/live/webhook',{method:'POST',headers:{'Stripe-Signature':'t='+ts+',v1='+sig},body:raw}),r.env,{waitUntil(){}})).status,400);
+});
+test('a reminder API failure warns the operator but does not resend or duplicate an already-sent invoice',async()=>{
+ const r=setup(),s=setupStripeMock(r);r.env.STRIPE_INVOICE_AUTO_REMINDERS_ENABLED='true';r.env.MOCK_REMINDERS_FAIL='true';
+ const id=await accepted(r);
+ const c=await r.call('POST','/admin/api/quotes/'+id+'/order',invoicePayload());assert.equal(c.status,201);
+ const path='/admin/api/orders/'+c.body.orderId,o=(await r.call('GET',path)).body;
+ const request={stage:'full',expected_cents:o.amount_cents,confirm_send:true};
+ const sent=await r.call('POST',path+'/invoice',request);assert.equal(sent.status,200);
+ assert.ok(sent.body.reminder_warning);assert.ok(sent.body.billing.invoices[0].sent_at);
+ assert.equal((await r.call('POST',path+'/invoice',request)).status,200);
+ assert.equal(s.calls.filter(x=>x.path.endsWith('/send')).length,1);
 });

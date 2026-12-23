@@ -146,7 +146,8 @@ export default {
   const headers=cors(origin);
   if(request.method==='OPTIONS')return ORIGINS.has(origin)?new Response(null,{status:204,headers}):sendJson({error:'Origin not allowed.'},403);
   const url=new URL(request.url);
-  if(url.pathname==='/api/stripe-invoices/webhook')return invoiceWebhook(request,env);
+  if(url.pathname==='/api/stripe-invoices/webhook')return invoiceWebhook(request,env,'test');
+  if(url.pathname==='/api/stripe-invoices/live/webhook')return invoiceWebhook(request,env,'live');
   if(url.pathname==='/admin'||url.pathname.startsWith('/admin/')) return handleAdmin(request,env);
   if(url.pathname==='/health'&&request.method==='GET')return sendJson({service:'eden-rfq',status:env.RFQ_ENABLED==='true'?'accepting':'staged'});
   if(url.pathname!=='/api/rfqs'||request.method!=='POST')return sendJson({error:'Not found.'},404,headers);
